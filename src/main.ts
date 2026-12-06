@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import './styles/tokens.css';
 import { DEFAULTS } from './config/defaults';
 import { attachKeyboard } from './input/keyboard';
+import { createLoop, stepLoop } from './sim/loop';
 import {
   applySteeringIntent,
   createSteering,
@@ -9,8 +10,9 @@ import {
   type SteeringParams,
   type SteeringState,
 } from './sim/steering';
+import { createVehicleState, resetVehicle, stepVehicle, type VehicleSettings, type VehicleState } from './sim/vehicle';
 
-// Scène minimale du ticket #1. Le volant (#3) est branché ; la voiture bougera au ticket #4.
+// Boîte rouge provisoire : elle suit l'état du véhicule en attendant le modèle du ticket #7.
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('#app introuvable');
@@ -61,20 +63,50 @@ const steeringParams: SteeringParams = {
   biasTurns: 0,
 };
 
+const vehicleSettings: VehicleSettings = {
+  wheelbase: DEFAULTS.vehicle.wheelbase,
+  maxForwardKmh: DEFAULTS.vehicle.maxForwardKmh,
+  maxReverseKmh: DEFAULTS.vehicle.maxReverseKmh,
+  acceleration: DEFAULTS.vehicle.acceleration,
+  braking: DEFAULTS.vehicle.braking,
+  naturalDeceleration: DEFAULTS.vehicle.naturalDeceleration,
+  reverseHoldMs: DEFAULTS.vehicle.reverseHoldMs,
+};
+
 let steering: SteeringState = createSteering(steeringParams);
+let vehicle: VehicleState = createVehicleState();
+let loop = createLoop();
+let paused = false;
 const keyboard = attachKeyboard(window, () => DEFAULTS.steering.repeatMs);
 
 let last = performance.now();
 renderer.setAnimationLoop((time) => {
-  const frameDt = Math.min(Math.max((time - last) / 1000, 0), 0.25);
+  const frameDt = Math.max((time - last) / 1000, 0);
   last = time;
+  const input = keyboard.consume(time);
 
-  for (const intent of keyboard.consume(time)) {
+  for (const intent of input.steering) {
     steering = applySteeringIntent(steering, intent, steeringParams);
   }
-  if (!keyboard.isSteerHeld()) {
-    steering = stepAutoCenter(steering, frameDt, steeringParams);
-  }
+  if (input.pause) paused = !paused;
+  if (input.reset) vehicle = resetVehicle();
 
+  loop = stepLoop(
+    loop,
+    frameDt,
+    { fixedDt: DEFAULTS.simulation.fixedDt, timeScale: DEFAULTS.simulation.timeScale, paused },
+    (dt) => {
+      if (!keyboard.isSteerHeld()) steering = stepAutoCenter(steering, dt, steeringParams);
+      vehicle = stepVehicle(
+        vehicle,
+        { throttle: input.throttle, brake: input.brake, roadWheelAngle: steering.roadWheelAngle },
+        dt,
+        vehicleSettings,
+      );
+    },
+  );
+
+  placeholderCar.position.set(vehicle.x, 0.6, vehicle.z);
+  placeholderCar.rotation.y = vehicle.heading;
   renderer.render(scene, camera);
 });
