@@ -40,6 +40,7 @@ export interface CarRig {
   frontRight: THREE.Group;
   spinners: THREE.Group[];
   steeringWheel: THREE.Group;
+  frontHighlights: THREE.Object3D[];
 }
 
 export function createCarGeometries(): CarGeometries {
@@ -138,6 +139,7 @@ export function createCar(geometries: CarGeometries, materials: CarMaterials): C
     frontRight: frontRight.pivot,
     spinners: [rearLeft.spinner, rearRight.spinner, frontLeft.spinner, frontRight.spinner],
     steeringWheel,
+    frontHighlights: [highlightFrontWheel(frontLeft.pivot), highlightFrontWheel(frontRight.pivot)],
   };
 }
 
@@ -245,5 +247,18 @@ export function assembleModelCar(source: THREE.Object3D, fit: CarFit, interior: 
     frontRight: frontRight.pivot,
     spinners: [rearLeft.spinner, rearRight.spinner, frontLeft.spinner, frontRight.spinner],
     steeringWheel,
+    frontHighlights: [highlightFrontWheel(frontLeft.pivot), highlightFrontWheel(frontRight.pivot)],
   };
+}
+
+const highlightGeometry = new THREE.TorusGeometry(0.46, 0.03, 8, 20);
+const highlightMaterial = new THREE.MeshBasicMaterial({ color: 0xffb020 });
+
+function highlightFrontWheel(pivot: THREE.Group): THREE.Mesh {
+  const ring = new THREE.Mesh(highlightGeometry, highlightMaterial);
+  ring.rotation.x = Math.PI / 2;
+  ring.position.y = 0.04;
+  ring.visible = false;
+  pivot.add(ring);
+  return ring;
 }

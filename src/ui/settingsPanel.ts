@@ -1,4 +1,5 @@
 import GUI from 'lil-gui';
+import type { TopOrientation, ViewId } from '../cameras/views';
 import type { Settings, SettingsStore } from '../config/settings';
 import { randomBias } from '../sim/steering';
 import './settingsPanel.css';
@@ -24,6 +25,9 @@ interface SettingsView {
   timeScale: number;
   showBias: boolean;
   shadows: boolean;
+  cameraView: ViewId;
+  topViewOrientation: TopOrientation;
+  highlightFrontWheels: boolean;
 }
 
 function readIntoView(view: SettingsView, settings: Settings): void {
@@ -39,6 +43,9 @@ function readIntoView(view: SettingsView, settings: Settings): void {
   view.timeScale = settings.simulation.timeScale;
   view.showBias = settings.display.showBias;
   view.shadows = settings.display.shadows;
+  view.cameraView = settings.display.view;
+  view.topViewOrientation = settings.display.topViewOrientation;
+  view.highlightFrontWheels = settings.display.highlightFrontWheels;
 }
 
 export function createSettingsPanel(store: SettingsStore, actions: SettingsPanelActions): SettingsPanel {
@@ -55,6 +62,9 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
     timeScale: 1,
     showBias: false,
     shadows: true,
+    cameraView: 'chase',
+    topViewOrientation: 'car',
+    highlightFrontWheels: true,
   };
   readIntoView(view, store.get());
 
@@ -73,7 +83,13 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
       },
       vehicle: { maxForwardKmh: view.maxForwardKmh, biasTurns: view.biasTurns },
       simulation: { paused: view.paused, timeScale: view.timeScale },
-      display: { showBias: view.showBias, shadows: view.shadows },
+      display: {
+        showBias: view.showBias,
+        shadows: view.shadows,
+        view: view.cameraView,
+        topViewOrientation: view.topViewOrientation,
+        highlightFrontWheels: view.highlightFrontWheels,
+      },
     });
   };
 
@@ -103,6 +119,15 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
   const display = gui.addFolder('Affichage');
   display.add(view, 'showBias').name('Afficher la dérive').onChange(commit);
   display.add(view, 'shadows').name('Ombres').onChange(commit);
+  display
+    .add(view, 'cameraView', { Dessus: 'top', Habitacle: 'cockpit', Arrière: 'chase' })
+    .name('Vue')
+    .onChange(commit);
+  display
+    .add(view, 'topViewOrientation', { Voiture: 'car', Nord: 'north' })
+    .name('Orientation (dessus)')
+    .onChange(commit);
+  display.add(view, 'highlightFrontWheels').name('Roues avant en évidence').onChange(commit);
 
   const simulation = gui.addFolder('Simulation');
   simulation.add(view, 'paused').name('Pause').onChange(commit);

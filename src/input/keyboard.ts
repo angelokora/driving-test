@@ -19,6 +19,7 @@ export interface HoldState {
 }
 
 export type EdgeIntent = 'pause' | 'reset';
+export type ViewCommand = 'next' | 'top' | 'cockpit' | 'chase';
 
 export interface KeyboardState {
   left: HoldState;
@@ -27,6 +28,7 @@ export interface KeyboardState {
   brake: boolean;
   queued: SteeringIntent[];
   edges: EdgeIntent[];
+  view: ViewCommand | null;
 }
 
 export interface InputFrame {
@@ -35,6 +37,7 @@ export interface InputFrame {
   brake: boolean;
   pause: boolean;
   reset: boolean;
+  view: ViewCommand | null;
 }
 
 const MAX_CATCH_UP = 8;
@@ -47,6 +50,7 @@ export function createKeyboardState(): KeyboardState {
     brake: false,
     queued: [],
     edges: [],
+    view: null,
   };
 }
 
@@ -95,6 +99,18 @@ export function reduceKey(state: KeyboardState, event: KeyEvent, now: number, re
   if (event.type === 'keydown' && event.code === 'KeyR') {
     return { ...state, edges: [...state.edges, 'reset'] };
   }
+  if (event.type === 'keydown' && event.code === 'KeyV') {
+    return { ...state, view: 'next' };
+  }
+  if (event.type === 'keydown' && event.code === 'Digit1') {
+    return { ...state, view: 'top' };
+  }
+  if (event.type === 'keydown' && event.code === 'Digit2') {
+    return { ...state, view: 'cockpit' };
+  }
+  if (event.type === 'keydown' && event.code === 'Digit3') {
+    return { ...state, view: 'chase' };
+  }
   if (event.type === 'keyup' && event.code === 'ArrowLeft') {
     return { ...state, left: releaseHold() };
   }
@@ -142,6 +158,7 @@ export function consumeKeyboard(
       brake: state.brake,
       queued: [],
       edges: [],
+      view: null,
     },
     frame: {
       steering,
@@ -149,6 +166,7 @@ export function consumeKeyboard(
       brake: state.brake,
       pause: pauseEdges % 2 === 1,
       reset: state.edges.includes('reset'),
+      view: state.view,
     },
   };
 }
@@ -158,7 +176,19 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
 }
 
-const CAPTURED = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyC', 'KeyR', 'Space']);
+const CAPTURED = new Set([
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'KeyC',
+  'KeyR',
+  'KeyV',
+  'Digit1',
+  'Digit2',
+  'Digit3',
+  'Space',
+]);
 
 export interface KeyboardController {
   consume(now: number): InputFrame;
