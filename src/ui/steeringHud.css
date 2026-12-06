@@ -1,0 +1,65 @@
+.steering-hud {
+  position: fixed;
+  left: 50%;
+  bottom: var(--space-4);
+  transform: translateX(-50%);
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: calc(100% - var(--space-6));
+  pointer-events: none;
+  color: var(--color-text);
+  font-family: var(--font-family);
+  text-align: center;
+}
+
+.steering-hud.is-limit {
+  color: var(--color-danger);
+}
+
+.steering-hud__wheel {
+  width: var(--size-steering-wheel);
+  height: var(--size-steering-wheel);
+  max-width: 46vw;
+  max-height: 46vw;
+  pointer-events: auto;
+  transform-origin: 50% 50%;
+}
+
+.steering-hud__marker {
+  fill: var(--color-accent);
+}
+
+.steering-hud.is-limit .steering-hud__marker {
+  fill: var(--color-danger);
+}
+
+.steering-hud__turns,
+.steering-hud__road,
+.steering-hud__bias {
+  margin: 0;
+}
+
+.steering-hud__turns {
+  font-size: var(--font-size-lg);
+}
+
+.steering-hud__turns.is-right {
+  color: var(--color-right);
+}
+
+.steering-hud__turns.is-left {
+  color: var(--color-left);
+}
+
+.steering-hud.is-limit .steering-hud__turns {
+  color: var(--color-danger);
+}
+
+.steering-hud__road,
+.steering-hud__bias {
+  font-size: var(--font-size-md);
+  color: var(--color-text-muted);
+}
