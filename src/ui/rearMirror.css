@@ -1,0 +1,18 @@
+.rear-mirror {
+  position: fixed;
+  left: var(--space-4);
+  top: var(--rear-mirror-top, calc(var(--space-4) + 4.5rem));
+  z-index: 1;
+  width: clamp(240px, 28vw, 420px);
+  aspect-ratio: 3 / 1;
+  border: var(--radius-md) solid var(--color-surface);
+  border-radius: var(--radius-md);
+  pointer-events: none;
+  background: transparent;
+}
+
+@media (max-width: 699px) {
+  .rear-mirror {
+    width: 45%;
+  }
+}

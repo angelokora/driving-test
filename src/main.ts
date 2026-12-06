@@ -7,7 +7,9 @@ import { attachKeyboard } from './input/keyboard';
 import { attachPointerSteering } from './input/pointerSteering';
 import { loadDrivingAssets } from './scene/assets';
 import { assembleModelCar, createCar, createCarGeometries, createCarMaterials, setTopWheelCue, updateCar, WHEEL_LATERAL } from './scene/car';
+import { createMirrorOverlay } from './scene/mirrorOverlay';
 import { createParkingGuide } from './scene/parkingGuide';
+import { markPlayerOnly, showPlayerTo } from './scene/playerLayer';
 import { createTireTracks } from './scene/tireTracks';
 import { createTrackObject, type RoadTextures } from './scene/trackMesh';
 import { createTrajectory } from './scene/trajectory';
@@ -23,6 +25,7 @@ import { createFindStraightPanel } from './ui/findStraightPanel';
 import { createParallelParkingPanel } from './ui/parallelParkingPanel';
 import { browserSpeech, createExercisePanel } from './ui/exercisePanel';
 import { createHelpOverlay } from './ui/helpOverlay';
+import { createRearMirror } from './ui/rearMirror';
 import { createInstructionBanner } from './ui/instructionBanner';
 import { createTopDock } from './ui/topBar';
 import { createOffTrackIndicator, showLoading, showWebGLError } from './ui/offTrack';
@@ -72,6 +75,8 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
   const tracks = createTireTracks();
   const parkingGuide = createParkingGuide();
   scene.add(createTrackObject(TRACK, textures), tracks.object, trajectory.object, parkingGuide.object, player.root, ...parked);
+  showPlayerTo(camera, scene);
+  const mirror = createMirrorOverlay(renderer);
 
   const settingsStore = createSettingsStore(browserStorage());
   if (!storedShadowsChoice() && window.matchMedia('(max-width: 699px)').matches) {
@@ -87,6 +92,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
   const keyboard = attachKeyboard(window, () => settingsStore.get().steering.repeatMs);
   const cameras = createCameraManager(camera);
   const dock = createTopDock(document.body);
+  const rearMirror = createRearMirror(document.body, dock.element);
   const menu = createViewMenu(dock.addGroup('Vue'), (view) => settingsStore.update({ display: { view } }));
   attachTopZoom(renderer.domElement, () => settingsStore.get().display.view === 'top', (delta) => cameras.zoom(delta));
   const hud = createSteeringHud(document.body);
@@ -186,6 +192,9 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
       travel = 0;
       steering = setWheelTurns(0, toSteeringParams(settingsStore.get()));
       tracks.clear();
+    }
+    if (input.mirror) {
+      settingsStore.update({ display: { rearMirror: !settingsStore.get().display.rearMirror } });
     }
     if (input.view) {
       const current = settingsStore.get().display.view;
@@ -316,7 +325,13 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     cameras.update(vehicle, frameDt, settings.display.view, settings.display.topViewOrientation);
     setTopWheelCue(player, cameras.view === 'top' && settings.display.highlightFrontWheels);
     player.cockpit?.update(Math.abs(vehicle.speed), cameras.view === 'cockpit');
+    markPlayerOnly(player.root);
+    rearMirror.setVisible(settings.display.rearMirror);
+    rearMirror.sync();
+    const mirrorRect = settings.display.rearMirror ? rearMirror.innerRect() : null;
+    if (mirrorRect) mirror.capture(scene, vehicle);
     renderer.render(scene, camera);
+    if (mirrorRect) mirror.present(mirrorRect);
   });
 }
 

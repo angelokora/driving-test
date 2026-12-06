@@ -41,6 +41,7 @@ export interface Settings {
     view: ViewId;
     topViewOrientation: TopOrientation;
     highlightFrontWheels: boolean;
+    rearMirror: boolean;
     showTrajectory: boolean;
     showTireTracks: boolean;
   };
@@ -96,6 +97,7 @@ export function defaultSettings(): Settings {
       view: DEFAULTS.display.view,
       topViewOrientation: DEFAULTS.display.topViewOrientation,
       highlightFrontWheels: DEFAULTS.display.highlightFrontWheels,
+      rearMirror: DEFAULTS.display.rearMirror,
       showTrajectory: DEFAULTS.display.showTrajectory,
       showTireTracks: DEFAULTS.display.showTireTracks,
     },
@@ -167,6 +169,7 @@ export function mergeSettings(raw: unknown): Settings {
         ? display.topViewOrientation
         : defaults.display.topViewOrientation,
       highlightFrontWheels: booleanOr(display.highlightFrontWheels, defaults.display.highlightFrontWheels),
+      rearMirror: booleanOr(display.rearMirror, defaults.display.rearMirror),
       showTrajectory: booleanOr(display.showTrajectory, defaults.display.showTrajectory),
       showTireTracks: booleanOr(display.showTireTracks, defaults.display.showTireTracks),
     },
@@ -195,6 +198,7 @@ export function saveSettings(storage: KeyValueStore, settings: Settings): void {
         view: settings.display.view,
         topViewOrientation: settings.display.topViewOrientation,
         highlightFrontWheels: settings.display.highlightFrontWheels,
+        rearMirror: settings.display.rearMirror,
         showTrajectory: settings.display.showTrajectory,
         showTireTracks: settings.display.showTireTracks,
       },

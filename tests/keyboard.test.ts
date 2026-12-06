@@ -78,6 +78,7 @@ describe('clavier du volant', () => {
     const consumed = consumeKeyboard(state, 20, repeatMs);
     expect(consumed.frame.pause).toBe(true);
     expect(consumed.frame.reset).toBe(true);
+    expect(consumed.frame.mirror).toBe(false);
     expect(consumeKeyboard(consumed.state, 40, repeatMs).frame.pause).toBe(false);
   });
 
@@ -120,5 +121,22 @@ describe('clavier du volant', () => {
 
     state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'Digit1', typing: true }), 0, repeatMs);
     expect(consumeKeyboard(state, 0, repeatMs).frame.view).toBeNull();
+  });
+
+  it('M affiche le rétroviseur, R replace la voiture', () => {
+    let state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'KeyM' }), 0, repeatMs);
+    state = reduceKey(state, key({ type: 'keydown', code: 'KeyM', repeat: true }), 10, repeatMs);
+    const consumed = consumeKeyboard(state, 10, repeatMs);
+    expect(consumed.frame.mirror).toBe(true);
+    expect(consumed.frame.reset).toBe(false);
+    expect(consumeKeyboard(consumed.state, 20, repeatMs).frame.mirror).toBe(false);
+
+    state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'KeyR' }), 0, repeatMs);
+    const reset = consumeKeyboard(state, 0, repeatMs);
+    expect(reset.frame.reset).toBe(true);
+    expect(reset.frame.mirror).toBe(false);
+
+    state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'KeyM', typing: true }), 0, repeatMs);
+    expect(consumeKeyboard(state, 0, repeatMs).frame.mirror).toBe(false);
   });
 });

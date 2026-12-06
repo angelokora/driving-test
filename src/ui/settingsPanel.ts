@@ -29,6 +29,7 @@ interface SettingsView {
   cameraView: ViewId;
   topViewOrientation: TopOrientation;
   highlightFrontWheels: boolean;
+  rearMirror: boolean;
   showTrajectory: boolean;
   showTireTracks: boolean;
 }
@@ -49,6 +50,7 @@ function readIntoView(view: SettingsView, settings: Settings): void {
   view.cameraView = settings.display.view;
   view.topViewOrientation = settings.display.topViewOrientation;
   view.highlightFrontWheels = settings.display.highlightFrontWheels;
+  view.rearMirror = settings.display.rearMirror;
   view.showTrajectory = settings.display.showTrajectory;
   view.showTireTracks = settings.display.showTireTracks;
 }
@@ -70,6 +72,7 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
     cameraView: 'chase',
     topViewOrientation: 'car',
     highlightFrontWheels: true,
+    rearMirror: false,
     showTrajectory: true,
     showTireTracks: true,
   };
@@ -96,6 +99,7 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
         view: view.cameraView,
         topViewOrientation: view.topViewOrientation,
         highlightFrontWheels: view.highlightFrontWheels,
+        rearMirror: view.rearMirror,
         showTrajectory: view.showTrajectory,
         showTireTracks: view.showTireTracks,
       },
@@ -139,6 +143,7 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
   display.add(view, 'highlightFrontWheels').name('Roues avant en évidence').onChange(commit);
   display.add(view, 'showTrajectory').name('Trajectoire prévue').onChange(commit);
   display.add(view, 'showTireTracks').name('Traces de pneus').onChange(commit);
+  display.add(view, 'rearMirror').name('Rétroviseur').onChange(commit);
   display.add({ clear: () => actions.onClearTracks() }, 'clear').name('Effacer les traces');
 
   const simulation = gui.addFolder('Simulation');

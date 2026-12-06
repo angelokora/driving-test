@@ -3,7 +3,7 @@ import type { SteeringIntent } from '../sim/steering';
 /**
  * Clavier → intentions. La répétition du volant est la nôtre (`repeatMs`) :
  * les `event.repeat` du système sont ignorés.
- * ↑ et ↓ sont des niveaux (maintenus). Espace et R sont des fronts.
+ * ↑ et ↓ sont des niveaux (maintenus). Espace, R et M sont des fronts.
  */
 
 export interface KeyEvent {
@@ -18,7 +18,7 @@ export interface HoldState {
   nextAt: number | null;
 }
 
-export type EdgeIntent = 'pause' | 'reset';
+export type EdgeIntent = 'pause' | 'reset' | 'mirror';
 export type ViewCommand = 'next' | 'top' | 'cockpit' | 'chase';
 
 export interface KeyboardState {
@@ -37,6 +37,7 @@ export interface InputFrame {
   brake: boolean;
   pause: boolean;
   reset: boolean;
+  mirror: boolean;
   view: ViewCommand | null;
 }
 
@@ -99,6 +100,9 @@ export function reduceKey(state: KeyboardState, event: KeyEvent, now: number, re
   if (event.type === 'keydown' && event.code === 'KeyR') {
     return { ...state, edges: [...state.edges, 'reset'] };
   }
+  if (event.type === 'keydown' && event.code === 'KeyM') {
+    return { ...state, edges: [...state.edges, 'mirror'] };
+  }
   if (event.type === 'keydown' && event.code === 'KeyV') {
     return { ...state, view: 'next' };
   }
@@ -150,6 +154,7 @@ export function consumeKeyboard(
   for (let i = 0; i < left.steps; i++) steering.push('steerLeft');
   for (let i = 0; i < right.steps; i++) steering.push('steerRight');
   const pauseEdges = state.edges.filter((edge) => edge === 'pause').length;
+  const mirrorEdges = state.edges.filter((edge) => edge === 'mirror').length;
   return {
     state: {
       left: left.hold,
@@ -166,6 +171,7 @@ export function consumeKeyboard(
       brake: state.brake,
       pause: pauseEdges % 2 === 1,
       reset: state.edges.includes('reset'),
+      mirror: mirrorEdges % 2 === 1,
       view: state.view,
     },
   };
@@ -183,6 +189,7 @@ const CAPTURED = new Set([
   'ArrowDown',
   'KeyC',
   'KeyR',
+  'KeyM',
   'KeyV',
   'Digit1',
   'Digit2',
