@@ -88,10 +88,18 @@ Marche arrière : à l'arrêt complet, si ↓ est maintenue plus de 300 ms, la v
 
 ## 3. Circuit (`src/sim/track.ts` + `src/scene/trackMesh.ts`)
 
-- Circuit court en boucle, de 6 m de large : deux lignes droites d'environ 60 m reliées par des virages de rayons différents (un large, un serré proche de la limite de braquage).
-- Une **longue ligne droite** sert à l'exercice « trouver le vrai tout droit ».
-- Une **zone de stationnement** en bord de ligne droite, avec deux voitures garées, sert au créneau.
-- Le circuit est décrit par des données (liste de segments) dans `track.ts`. Le mesh en découle.
+Circuit en boucle, route de 6 m de large (deux voies de 3 m), décrit par des données dans `track.ts` ; le mesh en découle. Dans l'ordre de parcours :
+
+1. **Parking de départ** : un petit parking (environ 24 × 16 m) relié à la boucle par une allée. Il compte 6 places en bataille (2,5 × 5,5 m) marquées au sol, dont 3 occupées par des voitures garées. La voiture de l'élève démarre dans une place libre, garée en marche arrière (le nez vers l'allée), volant droit. La touche R et « Replacer la voiture » la ramènent à cette place.
+2. **Longue ligne droite** d'au moins 80 m, pour l'exercice « trouver le vrai tout droit ».
+3. **Virage large** (rayon d'environ 18 m).
+4. **Rue de créneau** : ligne droite avec, à droite, une bande de stationnement de 2,2 m et un trottoir. Des voitures garées y laissent **trois places libres** de longueurs différentes : facile (environ 8,5 m), normale (environ 7 m), difficile (environ 6,2 m, soit 1,3 fois la longueur de la voiture).
+5. **Chicane** (S) : deux virages enchaînés de sens opposé.
+6. **Épingle** : virage serré proche de la limite de braquage (rayon d'environ 6 m).
+7. **Virage à angle droit** (rayon d'environ 8 m) qui ramène vers le début de la boucle.
+
+- La boucle se referme exactement (écart de moins de 1 cm, vérifié par un test).
+- Le parking, son allée et la bande de stationnement comptent comme surface roulable (pas d'indicateur « hors piste »).
 - Hors piste : herbe, la voiture continue de rouler (pas de mur), un indicateur « hors piste » s'affiche.
 
 ## 4. Rendu 3D (`src/scene/`, `src/cameras/`)
@@ -109,8 +117,8 @@ Marche arrière : à l'arrêt complet, si ↓ est maintenue plus de 300 ms, la v
 
 | Vue | Touche | Description |
 |---|---|---|
-| Dessus | 1 | Caméra au-dessus de la voiture, qui la suit. Option : orientée vers le nord ou dans le sens de la voiture. Les roues avant sont mises en évidence. |
-| Habitacle | 2 | Place du conducteur (à gauche), regard vers l'avant, tableau de bord et volant 3D visibles. |
+| Dessus | 1 | Caméra au-dessus de la voiture, qui la suit. Option : orientée vers le nord ou dans le sens de la voiture. La caisse devient semi-transparente pour montrer les quatre roues à leur vraie place ; les roues avant sont colorées et une petite flèche au sol indique leur direction. Aucun repère ne dépasse de la taille réelle des roues. |
+| Habitacle | 2 | Place du conducteur (à gauche), regard vers l'avant. Habitacle stylisé construit par le code : planche de bord, bloc compteur avec un compteur de vitesse dont l'aiguille suit la vitesse, montants de pare-brise, bord du toit, rétroviseur intérieur ; le capot reste visible. Volant à trois branches avec repère à midi. |
 | Arrière | 3 | Troisième personne, derrière la voiture et légèrement au-dessus, avec un suivi lissé. |
 
 La touche V passe à la vue suivante. Un menu à l'écran permet aussi de choisir.
@@ -183,7 +191,7 @@ Un menu « Exercices » propose : conduite libre (par défaut), consignes du mon
 
 ### 6.3 Créneau
 
-- Place matérialisée entre deux voitures garées, longue d'environ 7 m (1,4 fois la longueur de la voiture). La voiture démarre en parallèle, devant la place.
+- Se fait dans la rue de créneau (section 3). L'élève choisit la place : facile, normale ou difficile. La voiture démarre en parallèle, devant la place choisie.
 - Réussite : voiture entièrement dans la place, écart d'angle de moins de 5°, aucun contact.
 - Collisions : test de boîtes orientées (OBB) avec les voitures garées et le trottoir.
 - Résultat : nombre de manœuvres, nombre total de tours de volant effectués.
