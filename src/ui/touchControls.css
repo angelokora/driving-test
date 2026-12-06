@@ -1,0 +1,27 @@
+.touch-controls {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  z-index: 2;
+  display: flex;
+  gap: var(--space-3);
+  touch-action: none;
+}
+
+.touch-controls__button {
+  border: 0;
+  border-radius: var(--radius-md);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow);
+  font-family: var(--font-family);
+  font-size: var(--font-size-md);
+  cursor: pointer;
+  touch-action: none;
+}
+
+.touch-controls__button:active {
+  background: var(--color-accent);
+  color: var(--color-bg);
+}

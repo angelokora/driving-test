@@ -4,6 +4,7 @@ import { nextView } from './cameras/views';
 import { browserStorage } from './config/browserStorage';
 import { STORAGE_KEY, createSettingsStore, toSteeringParams, toVehicleSettings } from './config/settings';
 import { attachKeyboard } from './input/keyboard';
+import { attachPointerSteering } from './input/pointerSteering';
 import { loadDrivingAssets } from './scene/assets';
 import { assembleModelCar, createCar, createCarGeometries, createCarMaterials, updateCar, WHEEL_LATERAL } from './scene/car';
 import { createTireTracks } from './scene/tireTracks';
@@ -17,6 +18,7 @@ import { bodyPoint, resetVehicle, stepVehicle, type VehicleState } from './sim/v
 import { createOffTrackIndicator, showLoading, showWebGLError } from './ui/offTrack';
 import { createSettingsPanel } from './ui/settingsPanel';
 import { createSteeringHud } from './ui/steeringHud';
+import { createTouchControls, type PedalInput } from './ui/touchControls';
 import { createViewMenu } from './ui/viewMenu';
 
 const app = document.querySelector<HTMLDivElement>('#app');
@@ -76,6 +78,12 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
   const menu = createViewMenu(document.body, (view) => settingsStore.update({ display: { view } }));
   attachTopZoom(renderer.domElement, () => settingsStore.get().display.view === 'top', (delta) => cameras.zoom(delta));
   const hud = createSteeringHud(document.body);
+  const pedals: PedalInput = { throttle: false, brake: false };
+  createTouchControls(document.body, pedals, window.matchMedia('(pointer: coarse)').matches);
+  let pointerTurns = 0;
+  const pointer = attachPointerSteering(hud.wheelElement, (delta) => {
+    pointerTurns += delta;
+  });
   const offTrack = createOffTrackIndicator(document.body);
   createSettingsPanel(settingsStore, {
     onResetVehicle: () => {
@@ -114,6 +122,10 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     for (const intent of input.steering) {
       steering = applySteeringIntent(steering, intent, steeringParams);
     }
+    if (pointerTurns !== 0) {
+      steering = setWheelTurns(steering.wheelTurns + pointerTurns, steeringParams);
+      pointerTurns = 0;
+    }
 
     loop = stepLoop(
       loop,
@@ -124,10 +136,16 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
         paused: settings.simulation.paused,
       },
       (dt) => {
-        if (!keyboard.isSteerHeld()) steering = stepAutoCenter(steering, dt, steeringParams);
+        if (!keyboard.isSteerHeld() && !pointer.isDragging()) {
+          steering = stepAutoCenter(steering, dt, steeringParams);
+        }
         vehicle = stepVehicle(
           vehicle,
-          { throttle: input.throttle, brake: input.brake, roadWheelAngle: steering.roadWheelAngle },
+          {
+            throttle: input.throttle || pedals.throttle,
+            brake: input.brake || pedals.brake,
+            roadWheelAngle: steering.roadWheelAngle,
+          },
           dt,
           toVehicleSettings(settings),
         );
