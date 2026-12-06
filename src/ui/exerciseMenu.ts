@@ -7,11 +7,11 @@ export interface ExerciseMenu {
   destroy(): void;
 }
 
-const CHOICES: { id: ExerciseChoice; label: string }[] = [
-  { id: 'free', label: 'Conduite libre' },
-  { id: 'instructor', label: 'Consignes du moniteur' },
-  { id: 'straight', label: 'Trouver le vrai tout droit' },
-  { id: 'parking', label: 'Créneau' },
+const CHOICES: { id: ExerciseChoice; label: string; description: string }[] = [
+  { id: 'free', label: 'Conduite libre', description: 'Conduite libre' },
+  { id: 'instructor', label: 'Consignes', description: 'Consignes du moniteur' },
+  { id: 'straight', label: 'Tout droit', description: 'Trouver le vrai tout droit' },
+  { id: 'parking', label: 'Créneau', description: 'Créneau' },
 ];
 
 export function createExerciseMenu(parent: HTMLElement, onSelect: (choice: ExerciseChoice) => void): ExerciseMenu {
@@ -26,6 +26,8 @@ export function createExerciseMenu(parent: HTMLElement, onSelect: (choice: Exerc
     button.type = 'button';
     button.className = 'exercise-menu__button';
     button.textContent = choice.label;
+    button.setAttribute('aria-label', choice.description);
+    button.title = choice.description;
     button.addEventListener('click', () => {
       setActive(choice.id);
       onSelect(choice.id);
