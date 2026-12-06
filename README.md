@@ -4,6 +4,10 @@ Simulateur de conduite dans le navigateur (Three.js) pour comprendre le lien ent
 
 Spécifications : [SPECIFICATIONS.md](./SPECIFICATIONS.md).
 
+Site : https://angelokora.github.io/driving-test/
+
+Chaque push sur `main` déploie cette adresse automatiquement via GitHub Actions.
+
 ## Démarrer
 
 ```bash
