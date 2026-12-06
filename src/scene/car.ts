@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { DEFAULTS } from '../config/defaults';
+import type { CarFit } from './carModel';
 
 /** Demi-voie. Positif en X local = gauche de la voiture. */
 export const WHEEL_LATERAL = 0.75;
-export const WHEEL_RADIUS = 0.32;
+export const WHEEL_RADIUS = 0.33;
 
 const WHEELBASE = DEFAULTS.vehicle.wheelbase;
 const LENGTH = DEFAULTS.vehicle.length;
@@ -154,4 +155,95 @@ export function updateCar(
   const spin = -travel / WHEEL_RADIUS;
   for (const spinner of rig.spinners) spinner.rotation.x = spin;
   rig.steeringWheel.rotation.z = wheelTurns * Math.PI * 2;
+}
+
+const WHEEL_NODES = {
+  frontLeft: 'wheel-front-left',
+  frontRight: 'wheel-front-right',
+  rearLeft: 'wheel-back-left',
+  rearRight: 'wheel-back-right',
+} as const;
+
+function detachWheel(root: THREE.Object3D, name: string, scale: number): THREE.Object3D {
+  const node = root.getObjectByName(name);
+  if (!node) throw new Error(`roue introuvable : ${name}`);
+  node.removeFromParent();
+  node.position.set(0, 0, 0);
+  node.rotation.set(0, 0, 0);
+  node.scale.setScalar(scale);
+  node.traverse((child) => {
+    if (child instanceof THREE.Mesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+    }
+  });
+  return node;
+}
+
+function mountWheel(node: THREE.Object3D, placement: { x: number; y: number; z: number }): {
+  pivot: THREE.Group;
+  spinner: THREE.Group;
+} {
+  const pivot = new THREE.Group();
+  pivot.position.set(placement.x, placement.y, placement.z);
+  const spinner = new THREE.Group();
+  spinner.add(node);
+  pivot.add(spinner);
+  return { pivot, spinner };
+}
+
+/** Caisse Kenney + roues détachées, posées sur la simulation. L'habitacle reste en primitives. */
+export function assembleModelCar(source: THREE.Object3D, fit: CarFit, interior: boolean): CarRig {
+  const model = source.clone(true);
+  const frontLeftNode = detachWheel(model, WHEEL_NODES.frontLeft, fit.wheelScale);
+  const frontRightNode = detachWheel(model, WHEEL_NODES.frontRight, fit.wheelScale);
+  const rearLeftNode = detachWheel(model, WHEEL_NODES.rearLeft, fit.wheelScale);
+  const rearRightNode = detachWheel(model, WHEEL_NODES.rearRight, fit.wheelScale);
+
+  const chassis = new THREE.Group();
+  chassis.scale.set(fit.bodyScale.x, fit.bodyScale.y, fit.bodyScale.z);
+  chassis.position.z = fit.shiftZ;
+  for (const child of [...model.children]) chassis.add(child);
+  const spare = chassis.getObjectByName('wheel-back');
+  if (spare) spare.visible = false;
+  chassis.traverse((child) => {
+    if (child instanceof THREE.Mesh) {
+      child.castShadow = true;
+      child.receiveShadow = true;
+      const materials = Array.isArray(child.material) ? child.material : [child.material];
+      for (const material of materials) material.side = THREE.FrontSide;
+    }
+  });
+
+  const root = new THREE.Group();
+  root.add(chassis);
+  const rearLeft = mountWheel(rearLeftNode, fit.wheels.rearLeft);
+  const rearRight = mountWheel(rearRightNode, fit.wheels.rearRight);
+  const frontLeft = mountWheel(frontLeftNode, fit.wheels.frontLeft);
+  const frontRight = mountWheel(frontRightNode, fit.wheels.frontRight);
+  root.add(rearLeft.pivot, rearRight.pivot, frontLeft.pivot, frontRight.pivot);
+
+  const steeringWheel = new THREE.Group();
+  if (interior) {
+    const geometries = createCarGeometries();
+    const materials = createCarMaterials();
+    const seat = addMesh(root, geometries.seat, materials.seat, false);
+    seat.position.set(0.4, 0.55, 0.85);
+    const dash = addMesh(root, geometries.dash, materials.dash, false);
+    dash.position.set(0.15, 0.82, 1.65);
+    steeringWheel.position.set(0.4, 0.98, 1.4);
+    const rim = addMesh(steeringWheel, geometries.steeringWheel, materials.steeringWheel, false);
+    rim.position.set(0, 0, 0);
+    const marker = addMesh(steeringWheel, geometries.steeringMarker, materials.steeringMarker, false);
+    marker.position.set(0, 0.16, 0);
+    root.add(steeringWheel);
+  }
+
+  return {
+    root,
+    frontLeft: frontLeft.pivot,
+    frontRight: frontRight.pivot,
+    spinners: [rearLeft.spinner, rearRight.spinner, frontLeft.spinner, frontRight.spinner],
+    steeringWheel,
+  };
 }

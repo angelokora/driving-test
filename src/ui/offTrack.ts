@@ -21,6 +21,18 @@ export function createOffTrackIndicator(parent: HTMLElement): OffTrackIndicator 
   };
 }
 
+export function showLoading(parent: HTMLElement): { remove(): void } {
+  const element = document.createElement('p');
+  element.className = 'loading-screen';
+  element.textContent = 'Chargement…';
+  parent.appendChild(element);
+  return {
+    remove() {
+      element.remove();
+    },
+  };
+}
+
 export function showWebGLError(parent: HTMLElement): void {
   const element = document.createElement('p');
   element.className = 'webgl-error';

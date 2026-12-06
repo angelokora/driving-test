@@ -2,14 +2,15 @@ import './styles/tokens.css';
 import { browserStorage } from './config/browserStorage';
 import { STORAGE_KEY, createSettingsStore, toSteeringParams, toVehicleSettings } from './config/settings';
 import { attachKeyboard } from './input/keyboard';
-import { createCar, createCarGeometries, createCarMaterials, updateCar, WHEEL_LATERAL } from './scene/car';
-import { createTrackObject } from './scene/trackMesh';
-import { createWorld } from './scene/world';
+import { loadDrivingAssets } from './scene/assets';
+import { assembleModelCar, createCar, createCarGeometries, createCarMaterials, updateCar, WHEEL_LATERAL } from './scene/car';
+import { createTrackObject, type RoadTextures } from './scene/trackMesh';
+import { createWorld, type World } from './scene/world';
 import { createLoop, stepLoop } from './sim/loop';
 import { applySteeringIntent, setWheelTurns, stepAutoCenter, type SteeringState } from './sim/steering';
 import { TRACK, isOnTrack } from './sim/track';
 import { bodyPoint, resetVehicle, stepVehicle, type VehicleState } from './sim/vehicle';
-import { createOffTrackIndicator, showWebGLError } from './ui/offTrack';
+import { createOffTrackIndicator, showLoading, showWebGLError } from './ui/offTrack';
 import { createSettingsPanel } from './ui/settingsPanel';
 import { createSteeringHud } from './ui/steeringHud';
 
@@ -20,16 +21,37 @@ const world = createWorld(app);
 if (!world) {
   showWebGLError(app);
 } else {
+  void startDriving(app, world);
+}
+
+async function startDriving(app: HTMLElement, world: World): Promise<void> {
+  const loading = showLoading(app);
   const { renderer, scene, camera } = world;
   const geometries = createCarGeometries();
   const materials = createCarMaterials();
-  const player = createCar(geometries, materials);
-  const parked = TRACK.parked.map((pose) => {
+  let player = createCar(geometries, materials);
+  let parked = TRACK.parked.map((pose) => {
     const car = createCar(geometries, materials);
     updateCar(car, pose, 0, 0, 0);
     return car.root;
   });
-  scene.add(createTrackObject(TRACK), player.root, ...parked);
+  let textures: RoadTextures | undefined;
+  try {
+    const assets = await loadDrivingAssets(renderer.capabilities.getMaxAnisotropy());
+    player = assembleModelCar(assets.sedan, assets.sedanFit, true);
+    parked = assets.parked.flatMap((entry, index) => {
+      const pose = TRACK.parked[index];
+      if (!pose) return [];
+      const car = assembleModelCar(entry.model, entry.fit, false);
+      updateCar(car, pose, 0, 0, 0);
+      return [car.root];
+    });
+    textures = assets.textures;
+  } catch (error) {
+    console.error('Asset introuvable, repli sur la voiture en primitives.', error);
+  }
+  loading.remove();
+  scene.add(createTrackObject(TRACK, textures), player.root, ...parked);
 
   const settingsStore = createSettingsStore(browserStorage());
   if (!storedShadowsChoice() && window.matchMedia('(max-width: 699px)').matches) {

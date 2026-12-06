@@ -14,7 +14,7 @@ export const DEFAULTS = {
   vehicle: {
     biasTurns: -0.12,
     wheelbase: 2.5,
-    length: 4.0,
+    length: 4.83,
     width: 1.75,
     maxForwardKmh: 30,
     maxReverseKmh: 10,
