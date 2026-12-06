@@ -4,6 +4,7 @@ import { addFrontWheelArrow, claimMaterials, type CarRig } from './car';
 import {
   alignWheels,
   alignmentColumns,
+  disableVertexColors,
   isKiriBody,
   isKiriGlass,
   KIRI_TEXTURE_FILES,
@@ -40,11 +41,16 @@ export function loadKiriModel(maxAnisotropy = 1): Promise<THREE.Group> {
       '/assets/models/kiri86/kiri86.fbx',
       (group) => {
         const anisotropy = Math.max(maxAnisotropy, 1);
+        const materials: THREE.Material[] = [];
         group.traverse((child) => {
           if (!(child instanceof THREE.Mesh)) return;
-          const materials = Array.isArray(child.material) ? child.material : [child.material];
-          for (const material of materials) tuneTexture(material, anisotropy);
+          const meshMaterials = Array.isArray(child.material) ? child.material : [child.material];
+          for (const material of meshMaterials) {
+            tuneTexture(material, anisotropy);
+            materials.push(material);
+          }
         });
+        disableVertexColors(materials);
         resolve(group);
       },
       undefined,

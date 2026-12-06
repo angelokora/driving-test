@@ -62,6 +62,23 @@ export function isKiriGlass(name: string): boolean {
   return GLASS_PANES.has(name);
 }
 
+export interface VertexColorMaterial {
+  vertexColors: boolean;
+  needsUpdate: boolean;
+}
+
+/**
+ * Le FBX active les couleurs de sommets sur un matériau partagé.
+ * Les meshes sans attribut `color` sont alors lus en noir.
+ */
+export function disableVertexColors<T extends VertexColorMaterial>(materials: readonly T[]): T[] {
+  for (const material of materials) {
+    material.vertexColors = false;
+    material.needsUpdate = true;
+  }
+  return [...materials];
+}
+
 /** Demi plus grande arête : le pneu est rond, l'épaisseur est la petite arête. */
 export function wheelRadiusOf(size: Vec3): number {
   return Math.max(Math.abs(size.x), Math.abs(size.y), Math.abs(size.z)) / 2;

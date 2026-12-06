@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   alignWheels,
   alignmentColumns,
+  disableVertexColors,
   isKiriBody,
   isKiriGlass,
   KIRI_TEXTURE_FILES,
@@ -150,5 +151,14 @@ describe('alignement des roues Kiri', () => {
     expect(MISSING_TEXTURE_URL.startsWith('data:')).toBe(true);
     const model = '/assets/models/kiri86/kiri86.fbx';
     expect(redirectTextureUrl(model, KIRI_TEXTURE_FILES)).toBe(model);
+  });
+
+  it('désactive les couleurs de sommets de chaque matériau', () => {
+    const shared = { vertexColors: true, needsUpdate: false };
+    const glass = { vertexColors: true, needsUpdate: false };
+    const result = disableVertexColors([shared, shared, glass]);
+    expect(result).toHaveLength(3);
+    expect(shared).toEqual({ vertexColors: false, needsUpdate: true });
+    expect(glass).toEqual({ vertexColors: false, needsUpdate: true });
   });
 });
