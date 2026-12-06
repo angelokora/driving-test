@@ -25,7 +25,10 @@ const ANTHRACITE = 0x2a2e33;
 const BODY = 0xc5ccd6;
 const ACCENT = 0xffb020;
 
-/** Habitacle low-poly. Masqué tant que la vue n’est pas l’habitacle. */
+/**
+ * Habitacle low-poly du repli Kenney. Masqué tant que la vue n’est pas l’habitacle.
+ * La Kiri 86 apporte sa propre planche, ses montants, son toit et son volant.
+ */
 export function createCockpit(markerGeometry?: THREE.BufferGeometry): Cockpit {
   const object = new THREE.Group();
   object.visible = false;

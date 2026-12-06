@@ -1,0 +1,196 @@
+import * as THREE from 'three';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { addFrontWheelArrow, claimMaterials, type CarRig } from './car';
+import {
+  alignWheels,
+  alignmentColumns,
+  isKiriBody,
+  isKiriGlass,
+  steeringSpin,
+  wheelRadiusOf,
+  type Vec3,
+  type WheelAlign,
+} from './kiriModel';
+import { markPlayerOnly } from './playerLayer';
+
+export const GLASS_OPACITY = 0.25;
+const ACCENT = 0xffb020;
+
+const WHEELS = {
+  frontLeft: 'kiri86_Wheel_FL',
+  frontRight: 'kiri86_Wheel_FR',
+  rearLeft: 'kiri86_Wheel_RL',
+  rearRight: 'kiri86_Wheel_RR',
+} as const;
+
+const STEERING = 'kiri86_Steering_Wheel';
+
+export function loadKiriModel(maxAnisotropy = 1): Promise<THREE.Group> {
+  const loader = new FBXLoader();
+  loader.setResourcePath('/assets/models/kiri86/');
+  return new Promise((resolve, reject) => {
+    loader.load(
+      '/assets/models/kiri86/kiri86.fbx',
+      (group) => {
+        const anisotropy = Math.max(maxAnisotropy, 1);
+        group.traverse((child) => {
+          if (!(child instanceof THREE.Mesh)) return;
+          const materials = Array.isArray(child.material) ? child.material : [child.material];
+          for (const material of materials) tuneTexture(material, anisotropy);
+        });
+        resolve(group);
+      },
+      undefined,
+      () => reject(new Error('modèle introuvable : kiri86.fbx')),
+    );
+  });
+}
+
+/**
+ * Voiture de l'élève. Échelle uniforme, pivots au centre de chaque boîte.
+ * L'habitacle, le volant et les vitres viennent du modèle : pas de coque primitive.
+ * Le compteur code n'est pas ajouté : la planche fait déjà partie de l'intérieur,
+ * un cadran supplémentaire flotterait devant le pare-brise.
+ */
+export function assembleKiriCar(source: THREE.Object3D): CarRig {
+  const model = source.clone(true);
+  model.updateMatrixWorld(true);
+  const frontLeftNode = requireObject(model, WHEELS.frontLeft);
+  const frontRightNode = requireObject(model, WHEELS.frontRight);
+  const rearLeftNode = requireObject(model, WHEELS.rearLeft);
+  const rearRightNode = requireObject(model, WHEELS.rearRight);
+  const steeringNode = requireObject(model, STEERING);
+  const align = alignWheels(
+    {
+      frontLeft: boxCenter(frontLeftNode),
+      frontRight: boxCenter(frontRightNode),
+      rearLeft: boxCenter(rearLeftNode),
+      rearRight: boxCenter(rearRightNode),
+    },
+    wheelRadiusOf(boxSize(frontLeftNode)),
+  );
+
+  const root = new THREE.Group();
+  const fitted = new THREE.Group();
+  fitted.add(model);
+  applyAlign(fitted, align);
+  root.add(fitted);
+  fitted.updateMatrixWorld(true);
+  tuneSurfaces(fitted);
+
+  const steerSize = boxSize(steeringNode);
+  const spin = steeringSpin(steerSize);
+  const rearLeft = mountAtCenter(rearLeftNode, root);
+  const rearRight = mountAtCenter(rearRightNode, root);
+  const frontLeft = mountAtCenter(frontLeftNode, root);
+  const frontRight = mountAtCenter(frontRightNode, root);
+  const steering = mountAtCenter(steeringNode, root);
+  const marker = new THREE.Mesh(
+    new THREE.BoxGeometry(0.04, 0.05, 0.02),
+    new THREE.MeshStandardMaterial({ color: ACCENT, roughness: 0.45 }),
+  );
+  marker.name = 'steering-marker';
+  marker.position.set(0, steerSize.y / 2, 0);
+  steering.pivot.add(marker);
+
+  markPlayerOnly(root);
+  return {
+    root,
+    frontLeft: frontLeft.pivot,
+    frontRight: frontRight.pivot,
+    spinners: [rearLeft.spinner, rearRight.spinner, frontLeft.spinner, frontRight.spinner],
+    steeringWheel: steering.pivot,
+    cockpit: null,
+    frontHighlights: [addFrontWheelArrow(frontLeft.pivot), addFrontWheelArrow(frontRight.pivot)],
+    bodyMaterials: bodyMaterials(fitted),
+    frontWheelMaterials: [frontLeft.pivot, frontRight.pivot].flatMap((pivot) => claimMaterials(pivot)),
+    wheelRadius: align.wheelRadius,
+    steerAxis: spin.axis,
+    steerSign: spin.sign,
+  };
+}
+
+function applyAlign(target: THREE.Object3D, align: WheelAlign): void {
+  const [columnX, columnY, columnZ] = alignmentColumns(align);
+  const basis = new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(columnX.x, columnX.y, columnX.z),
+    new THREE.Vector3(columnY.x, columnY.y, columnY.z),
+    new THREE.Vector3(columnZ.x, columnZ.y, columnZ.z),
+  );
+  basis.scale(new THREE.Vector3(align.scale, align.scale, align.scale));
+  const origin = new THREE.Vector3(align.origin.x, align.origin.y, align.origin.z).applyMatrix4(basis);
+  basis.setPosition(-origin.x, -origin.y + align.wheelRadius, -origin.z);
+  basis.decompose(target.position, target.quaternion, target.scale);
+}
+
+function tuneSurfaces(root: THREE.Object3D): void {
+  root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return;
+    child.castShadow = true;
+    child.receiveShadow = true;
+    if (isKiriGlass(child.name)) {
+      for (const material of cloneMaterials(child)) {
+        material.transparent = true;
+        material.opacity = GLASS_OPACITY;
+        material.depthWrite = false;
+        material.side = THREE.DoubleSide;
+      }
+    } else if (child.name === 'kiri86_Interior') {
+      for (const material of cloneMaterials(child)) material.side = THREE.DoubleSide;
+    }
+  });
+}
+
+function bodyMaterials(root: THREE.Object3D): CarRig['bodyMaterials'] {
+  const owned: CarRig['bodyMaterials'] = [];
+  root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh) || !isKiriBody(child.name)) return;
+    owned.push(...claimMaterials(child));
+  });
+  return owned;
+}
+
+function mountAtCenter(node: THREE.Object3D, parent: THREE.Object3D): { pivot: THREE.Group; spinner: THREE.Group } {
+  const center = boxCenter(node);
+  const pivot = new THREE.Group();
+  const spinner = new THREE.Group();
+  pivot.position.set(center.x, center.y, center.z);
+  pivot.add(spinner);
+  parent.add(pivot);
+  spinner.attach(node);
+  return { pivot, spinner };
+}
+
+function cloneMaterials(mesh: THREE.Mesh): THREE.Material[] {
+  const sources = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+  const clones = sources.map((material) => material.clone());
+  mesh.material = Array.isArray(mesh.material) ? clones : (clones[0] ?? mesh.material);
+  return clones;
+}
+
+function tuneTexture(material: THREE.Material, anisotropy: number): void {
+  const maps = ['map', 'normalMap', 'bumpMap', 'specularMap', 'aoMap'] as const;
+  for (const key of maps) {
+    if (!(key in material)) continue;
+    const texture = (material as unknown as Record<string, unknown>)[key];
+    if (texture instanceof THREE.Texture) texture.anisotropy = anisotropy;
+  }
+}
+
+function requireObject(root: THREE.Object3D, name: string): THREE.Object3D {
+  const node = root.getObjectByName(name);
+  if (!node) throw new Error(`pièce introuvable : ${name}`);
+  return node;
+}
+
+function boxCenter(node: THREE.Object3D): Vec3 {
+  node.updateWorldMatrix(true, true);
+  const center = new THREE.Box3().setFromObject(node).getCenter(new THREE.Vector3());
+  return { x: center.x, y: center.y, z: center.z };
+}
+
+function boxSize(node: THREE.Object3D): Vec3 {
+  node.updateWorldMatrix(true, true);
+  const size = new THREE.Box3().setFromObject(node).getSize(new THREE.Vector3());
+  return { x: size.x, y: size.y, z: size.z };
+}

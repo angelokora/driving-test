@@ -4,7 +4,7 @@ import { SEDAN_MEASURES, fitCarModel, type FitTarget } from '../src/scene/carMod
 
 const target: FitTarget = {
   wheelbase: DEFAULTS.vehicle.wheelbase,
-  width: DEFAULTS.vehicle.width,
+  width: 1.75,
   height: 1.45,
   wheelRadius: 0.33,
   wheelLateral: 0.75,
@@ -15,11 +15,11 @@ describe('mise à l’échelle du modèle', () => {
 
   it('étire la caisse pour l’empattement et la largeur, sans ovaliser les roues', () => {
     expect(fit.bodyScale.z).toBeCloseTo(2.5 / 1.32, 6);
-    expect(fit.bodyScale.x).toBeCloseTo(1.75 / 1.5, 6);
+    expect(fit.bodyScale.x).toBeCloseTo(target.width / 1.5, 6);
     expect(fit.bodyScale.y).toBeCloseTo(1.45 / 1.15, 6);
     expect(fit.bodyScale.x).not.toBeCloseTo(fit.bodyScale.z, 2);
     expect(fit.wheelScale).toBeCloseTo(0.33 / 0.3, 6);
-    expect(fit.length).toBeCloseTo(DEFAULTS.vehicle.length, 2);
+    expect(fit.length).toBeCloseTo(SEDAN_MEASURES.bodyLength * (target.wheelbase / (SEDAN_MEASURES.frontZ - SEDAN_MEASURES.rearZ)), 2);
   });
 
   it('pose les roues sur l’essieu arrière et à un empattement devant', () => {

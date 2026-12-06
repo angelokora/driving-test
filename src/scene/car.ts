@@ -36,6 +36,8 @@ export interface CarMaterials {
   steeringMarker: THREE.MeshStandardMaterial;
 }
 
+export type BodyMaterial = THREE.MeshStandardMaterial | THREE.MeshPhongMaterial;
+
 export interface CarRig {
   root: THREE.Group;
   frontLeft: THREE.Group;
@@ -45,8 +47,13 @@ export interface CarRig {
   cockpit: Cockpit | null;
   /** Flèches au sol devant les roues avant. Enfants des pivots, donc tournées de `-roadWheelAngle`. */
   frontHighlights: THREE.Object3D[];
-  bodyMaterials: THREE.MeshStandardMaterial[];
-  frontWheelMaterials: THREE.MeshStandardMaterial[];
+  bodyMaterials: BodyMaterial[];
+  frontWheelMaterials: BodyMaterial[];
+  /** Rayon visuel des roues, pour que la bande de roulement ne glisse pas. */
+  wheelRadius: number;
+  /** Axe local du volant. +Z emmène le haut vers la droite quand le signe est +1. */
+  steerAxis: 'x' | 'y' | 'z';
+  steerSign: number;
 }
 
 export const TOP_BODY_OPACITY = 0.35;
@@ -142,8 +149,11 @@ export function createCar(geometries: CarGeometries, materials: CarMaterials): C
     steeringWheel: cockpit.wheel,
     cockpit,
     frontHighlights: [frontWheelArrow(frontLeft.pivot), frontWheelArrow(frontRight.pivot)],
-    bodyMaterials: [body, cabin, bumper].flatMap((mesh) => ownStandardMaterials(mesh)),
-    frontWheelMaterials: [frontLeft.pivot, frontRight.pivot].flatMap((pivot) => ownStandardMaterials(pivot)),
+    bodyMaterials: [body, cabin, bumper].flatMap((mesh) => claimMaterials(mesh)),
+    frontWheelMaterials: [frontLeft.pivot, frontRight.pivot].flatMap((pivot) => claimMaterials(pivot)),
+    wheelRadius: WHEEL_RADIUS,
+    steerAxis: 'z',
+    steerSign: 1,
   };
 }
 
@@ -158,9 +168,10 @@ export function updateCar(
   rig.root.rotation.y = pose.heading;
   rig.frontLeft.rotation.y = -roadWheelAngle;
   rig.frontRight.rotation.y = -roadWheelAngle;
-  const spin = -travel / WHEEL_RADIUS;
+  const spin = -travel / rig.wheelRadius;
   for (const spinner of rig.spinners) spinner.rotation.x = spin;
-  rig.steeringWheel.rotation.z = wheelTurns * Math.PI * 2;
+  rig.steeringWheel.rotation.set(0, 0, 0);
+  rig.steeringWheel.rotation[rig.steerAxis] = wheelTurns * Math.PI * 2 * rig.steerSign;
 }
 
 const WHEEL_NODES = {
@@ -244,8 +255,11 @@ export function assembleModelCar(source: THREE.Object3D, fit: CarFit, interior: 
     steeringWheel,
     cockpit,
     frontHighlights: [frontWheelArrow(frontLeft.pivot), frontWheelArrow(frontRight.pivot)],
-    bodyMaterials: ownStandardMaterials(chassis),
-    frontWheelMaterials: [frontLeft.pivot, frontRight.pivot].flatMap((pivot) => ownStandardMaterials(pivot)),
+    bodyMaterials: claimMaterials(chassis),
+    frontWheelMaterials: [frontLeft.pivot, frontRight.pivot].flatMap((pivot) => claimMaterials(pivot)),
+    wheelRadius: WHEEL_RADIUS,
+    steerAxis: 'z',
+    steerSign: 1,
   };
 }
 
@@ -270,6 +284,10 @@ function hideBodyAgainstTheCamera(material: THREE.Material): void {
   material.customProgramCacheKey = () => 'body-near-discard';
 }
 
+export function addFrontWheelArrow(pivot: THREE.Group): THREE.Mesh {
+  return frontWheelArrow(pivot);
+}
+
 function frontWheelArrow(pivot: THREE.Group): THREE.Mesh {
   const arrow = new THREE.Mesh(arrowGeometry, arrowMaterial);
   arrow.position.set(0, 0.04 - pivot.position.y, WHEEL_RADIUS + 0.4);
@@ -278,14 +296,14 @@ function frontWheelArrow(pivot: THREE.Group): THREE.Mesh {
   return arrow;
 }
 
-function ownStandardMaterials(root: THREE.Object3D): THREE.MeshStandardMaterial[] {
-  const owned: THREE.MeshStandardMaterial[] = [];
+export function claimMaterials(root: THREE.Object3D): BodyMaterial[] {
+  const owned: BodyMaterial[] = [];
   root.traverse((child) => {
     if (!(child instanceof THREE.Mesh)) return;
     const sources = Array.isArray(child.material) ? child.material : [child.material];
     const next = sources.map((material) => {
       const clone = material.clone();
-      if (clone instanceof THREE.MeshStandardMaterial) {
+      if (clone instanceof THREE.MeshStandardMaterial || clone instanceof THREE.MeshPhongMaterial) {
         clone.userData.baseColor = clone.color.getHex();
         owned.push(clone);
       }
