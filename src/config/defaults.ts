@@ -14,8 +14,9 @@ export const DEFAULTS = {
   vehicle: {
     biasTurns: -0.12,
     wheelbase: 2.5,
-    length: 4.83,
-    width: 1.75,
+    /** Kiri 86 après échelle uniforme (empattement 2,5 m) : boîte 4,387 × 1,790 m. */
+    length: 4.387,
+    width: 1.79,
     maxForwardKmh: 30,
     maxReverseKmh: 10,
     acceleration: 2,

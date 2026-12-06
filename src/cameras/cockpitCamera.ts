@@ -1,17 +1,20 @@
 import type * as THREE from 'three';
 import { bodyPoint, type VehiclePose } from '../sim/vehicle';
 
-/** Œil du conducteur, côté gauche. */
-export const COCKPIT_EYE_LATERAL = 0.37;
-export const COCKPIT_EYE_FORWARD = 1.2;
-export const COCKPIT_EYE_HEIGHT = 1.15;
+/**
+ * Œil du conducteur, calé sur la Kiri 86.
+ * Coussin vers 0,45 m, yeux 0,60 m au-dessus, juste derrière le volant (centre vers 1,54 m).
+ */
+export const COCKPIT_EYE_LATERAL = 0.34;
+export const COCKPIT_EYE_FORWARD = 1.14;
+export const COCKPIT_EYE_HEIGHT = 1.05;
 export const COCKPIT_FOV = 60;
 export const COCKPIT_LOOK_DOWN = (4 * Math.PI) / 180;
-/** Volant 38 cm de diamètre, centre à 65 cm devant les yeux et 38 cm plus bas. */
-export const COCKPIT_WHEEL_RADIUS = 0.19;
+/** Volant du modèle, environ 34 cm, 40 cm devant les yeux et 25,5 cm plus bas. */
+export const COCKPIT_WHEEL_RADIUS = 0.17;
 export const COCKPIT_WHEEL_TILT = (22 * Math.PI) / 180;
-export const COCKPIT_WHEEL_AHEAD = 0.65;
-export const COCKPIT_WHEEL_DROP = 0.38;
+export const COCKPIT_WHEEL_AHEAD = 0.4;
+export const COCKPIT_WHEEL_DROP = 0.255;
 export const COCKPIT_WHEEL_FORWARD = COCKPIT_EYE_FORWARD + COCKPIT_WHEEL_AHEAD;
 export const COCKPIT_WHEEL_HEIGHT = COCKPIT_EYE_HEIGHT - COCKPIT_WHEEL_DROP;
 /** Dessus de planche à 88 cm du sol, 27 cm sous les yeux. */
@@ -22,9 +25,9 @@ export const COCKPIT_DASH_THICKNESS = 0.12;
 /** Montants de 7 cm, inclinés de 55° vers l'arrière. */
 export const COCKPIT_PILLAR_THICKNESS = 0.07;
 export const COCKPIT_PILLAR_RAKE = (55 * Math.PI) / 180;
-/** Bord de toit fin, à 1,42 m, 0,9 m devant les yeux. */
-export const COCKPIT_ROOF_HEIGHT = 1.42;
-export const COCKPIT_ROOF_AHEAD = 0.9;
+/** Bord de toit du modèle, à 1,34 m. Le rétroviseur vise le haut du pare-brise. */
+export const COCKPIT_ROOF_HEIGHT = 1.34;
+export const COCKPIT_ROOF_AHEAD = 0.86;
 export const COCKPIT_ROOF_FORWARD = COCKPIT_EYE_FORWARD + COCKPIT_ROOF_AHEAD;
 export const COCKPIT_ROOF_THICKNESS = 0.04;
 const LOOK_FORWARD = 12;

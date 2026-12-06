@@ -58,7 +58,8 @@ describe('circuit', () => {
     expect(isOnTrack(0, -30)).toBe(false);
     expect(TRACK.segments[0]?.kind).toBe('straight');
     expect(TRACK.segments[0]?.length).toBeGreaterThanOrEqual(80);
-    expect(DEFAULTS.vehicle.length).toBeCloseTo(4.83);
+    expect(DEFAULTS.vehicle.length).toBeCloseTo(4.387);
+    expect(DEFAULTS.vehicle.width).toBeCloseTo(1.79);
   });
 
   it('garde la ligne médiane et le bord de chaussée cohérents', () => {

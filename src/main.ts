@@ -7,6 +7,7 @@ import { attachKeyboard } from './input/keyboard';
 import { attachPointerSteering } from './input/pointerSteering';
 import { loadDrivingAssets } from './scene/assets';
 import { assembleModelCar, createCar, createCarGeometries, createCarMaterials, setTopWheelCue, updateCar, WHEEL_LATERAL } from './scene/car';
+import { assembleKiriCar, loadKiriModel } from './scene/kiriCar';
 import { createMirrorOverlay } from './scene/mirrorOverlay';
 import { createParkingGuide } from './scene/parkingGuide';
 import { markPlayerOnly, showPlayerTo } from './scene/playerLayer';
@@ -50,6 +51,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
   const geometries = createCarGeometries();
   const materials = createCarMaterials();
   let player = createCar(geometries, materials);
+  let fallback: 'primitives' | 'kenney' = 'primitives';
   let parked = TRACK.parked.map((pose) => {
     const car = createCar(geometries, materials);
     updateCar(car, pose, 0, 0, 0);
@@ -59,6 +61,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
   try {
     const assets = await loadDrivingAssets(renderer.capabilities.getMaxAnisotropy());
     player = assembleModelCar(assets.sedan, assets.sedanFit, true);
+    fallback = 'kenney';
     parked = TRACK.parked.flatMap((pose, index) => {
       const entry = assets.parked[index % assets.parked.length];
       if (!entry) return [];
@@ -69,6 +72,16 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     textures = assets.textures;
   } catch (error) {
     console.error('Asset introuvable, repli sur la voiture en primitives.', error);
+  }
+  try {
+    player = assembleKiriCar(await loadKiriModel(renderer.capabilities.getMaxAnisotropy()));
+  } catch (error) {
+    console.error(
+      fallback === 'kenney'
+        ? 'Kiri 86 introuvable, repli sur la berline Kenney.'
+        : 'Kiri 86 introuvable, repli sur la voiture en primitives.',
+      error,
+    );
   }
   loading.remove();
   const trajectory = createTrajectory();
