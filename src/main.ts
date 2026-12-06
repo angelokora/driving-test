@@ -96,7 +96,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
   const pointer = attachPointerSteering(hud.wheelElement, (delta) => {
     pointerTurns += delta;
   });
-  const offTrack = createOffTrackIndicator(document.body);
+  const offTrack = createOffTrackIndicator(dock.element);
   let exerciseMenu: ExerciseMenu;
   const instruction = createInstructionBanner(dock.element);
   const exercisePanel = createExercisePanel(

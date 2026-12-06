@@ -43,7 +43,7 @@ export interface ParkingBay {
 export interface Track {
   width: number;
   segments: TrackSegment[];
-  /** Place libre du parking, nez vers l'allée. */
+  /** Place libre du parking, nez vers la voie de circulation. */
   start: Pose;
   parked: ParkedCar[];
   /** Rectangles roulables en plus de la chaussée : parking, allée, bande de stationnement. */
@@ -184,12 +184,21 @@ function shift(origin: Pose, along: number, lateral: number): Pose {
   };
 }
 
+const LOT_CENTER_X = 30;
+const LOT_CENTER_Z = 0;
+const LOT_HALF_X = 12;
+const LOT_HALF_Z = 8;
+const STALL_WIDTH = 2.5;
+const STALL_DEPTH = 5.5;
+const STALL_COUNT = 6;
+
 function lotZone(): Obb {
-  return { x: 30, z: 0, heading: 0, halfLength: 8, halfWidth: 12 };
+  return { x: LOT_CENTER_X, z: LOT_CENTER_Z, heading: 0, halfLength: LOT_HALF_Z, halfWidth: LOT_HALF_X };
 }
 
 function alleyZone(): Obb {
-  return { x: 10, z: 0, heading: Math.PI / 2, halfLength: 10, halfWidth: 3 };
+  const lotWest = LOT_CENTER_X - LOT_HALF_X;
+  return { x: lotWest / 2, z: LOT_CENTER_Z, heading: 0, halfLength: LOT_HALF_Z, halfWidth: lotWest / 2 };
 }
 
 function bandZone(street: TrackSegment, width: number): Obb {
@@ -197,18 +206,33 @@ function bandZone(street: TrackSegment, width: number): Obb {
   return { x: center.x, z: center.z, heading: street.start.heading, halfLength: street.length / 2, halfWidth: 1.1 };
 }
 
+/** Séparations des places en bataille, le long du bord est du parking. */
+export function stallDividerMarks(): Obb[] {
+  const lotEast = LOT_CENTER_X + LOT_HALF_X;
+  const centerX = lotEast - STALL_DEPTH / 2;
+  const firstZ = LOT_CENTER_Z - (STALL_COUNT * STALL_WIDTH) / 2;
+  return Array.from({ length: STALL_COUNT + 1 }, (_, index) => ({
+    x: centerX,
+    z: firstZ + index * STALL_WIDTH,
+    heading: Math.PI / 2,
+    halfLength: STALL_DEPTH / 2,
+    halfWidth: 0.06,
+  }));
+}
+
 function layoutLot(): { spawn: Pose; cars: ParkedCar[] } {
   const rearOverhang = (DEFAULTS.vehicle.length - DEFAULTS.vehicle.wheelbase) / 2;
-  const rearX = 23.5 - 0.25 - rearOverhang;
-  const zs = [-6.25, -3.75, -1.25, 1.25, 3.75, 6.25];
+  const lotEast = LOT_CENTER_X + LOT_HALF_X;
+  const rearX = lotEast - 0.25 - rearOverhang;
+  const firstZ = LOT_CENTER_Z - (STALL_COUNT * STALL_WIDTH) / 2 + STALL_WIDTH / 2;
   const occupied = new Set([0, 2, 4]);
   const cars: ParkedCar[] = [];
-  let spawn: Pose = { x: rearX, z: zs[1] ?? 0, heading: -Math.PI / 2 };
-  zs.forEach((z, index) => {
-    const pose = { x: rearX, z, heading: -Math.PI / 2 };
+  let spawn: Pose = { x: rearX, z: firstZ, heading: -Math.PI / 2 };
+  for (let index = 0; index < STALL_COUNT; index += 1) {
+    const pose = { x: rearX, z: firstZ + index * STALL_WIDTH, heading: -Math.PI / 2 };
     if (occupied.has(index)) cars.push(pose);
     if (index === 1) spawn = pose;
-  });
+  }
   return { spawn, cars };
 }
 

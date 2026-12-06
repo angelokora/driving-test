@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { Obb } from '../sim/obb';
-import { sampleCenterline, type Pose, type Track } from '../sim/track';
+import { sampleCenterline, stallDividerMarks, type Pose, type Track } from '../sim/track';
 
 function ribbonGeometry(samples: Pose[], halfWidth: number, y: number, tile = 3): THREE.BufferGeometry {
   const positions: number[] = [];
@@ -157,10 +157,7 @@ function curbMesh(band: Obb): THREE.Mesh {
 }
 
 function stallAndBayMarks(track: Track): Obb[] {
-  const marks: Obb[] = [];
-  for (let index = 0; index < 7; index += 1) {
-    marks.push({ x: 20.75, z: -7.5 + index * 2.5, heading: Math.PI / 2, halfLength: 2.75, halfWidth: 0.06 });
-  }
+  const marks: Obb[] = [...stallDividerMarks()];
   for (const bay of track.bays) {
     marks.push({
       x: bay.pose.x,
@@ -173,7 +170,7 @@ function stallAndBayMarks(track: Track): Obb[] {
   return marks;
 }
 
-function zoneGeometry(zones: readonly Obb[], y = 0.02): THREE.BufferGeometry {
+export function zoneGeometry(zones: readonly Obb[], y = 0.02): THREE.BufferGeometry {
   const positions: number[] = [];
   const normals: number[] = [];
   const uvs: number[] = [];
@@ -199,7 +196,7 @@ function zoneGeometry(zones: readonly Obb[], y = 0.02): THREE.BufferGeometry {
       normals.push(0, 1, 0);
       uvs.push(0, 0);
     }
-    indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    indices.push(base, base + 2, base + 1, base, base + 3, base + 2);
   });
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
