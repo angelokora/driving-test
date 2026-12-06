@@ -1,4 +1,10 @@
 import * as THREE from 'three';
+import {
+  COCKPIT_EYE_LATERAL,
+  COCKPIT_WHEEL_FORWARD,
+  COCKPIT_WHEEL_HEIGHT,
+  COCKPIT_WHEEL_RADIUS,
+} from '../cameras/cockpitCamera';
 import { DEFAULTS } from '../config/defaults';
 import type { CarFit } from './carModel';
 
@@ -52,8 +58,8 @@ export function createCarGeometries(): CarGeometries {
     wheel: new THREE.CylinderGeometry(WHEEL_RADIUS, WHEEL_RADIUS, 0.22, 16),
     seat: new THREE.BoxGeometry(0.46, 0.42, 0.46),
     dash: new THREE.BoxGeometry(WIDTH * 0.8, 0.14, 0.28),
-    steeringWheel: new THREE.TorusGeometry(0.16, 0.02, 8, 18),
-    steeringMarker: new THREE.BoxGeometry(0.03, 0.07, 0.03),
+    steeringWheel: new THREE.TorusGeometry(COCKPIT_WHEEL_RADIUS, 0.016, 10, 24),
+    steeringMarker: new THREE.BoxGeometry(0.045, 0.055, 0.02),
   };
 }
 
@@ -126,11 +132,11 @@ export function createCar(geometries: CarGeometries, materials: CarMaterials): C
   dash.position.set(0, body.position.y + 0.48, 1.7);
 
   const steeringWheel = new THREE.Group();
-  steeringWheel.position.set(0.38, body.position.y + 0.62, 1.45);
+  steeringWheel.position.set(COCKPIT_EYE_LATERAL, COCKPIT_WHEEL_HEIGHT, COCKPIT_WHEEL_FORWARD);
   const rim = addMesh(steeringWheel, geometries.steeringWheel, materials.steeringWheel, false);
   rim.position.set(0, 0, 0);
   const marker = addMesh(steeringWheel, geometries.steeringMarker, materials.steeringMarker, false);
-  marker.position.set(0, 0.16, 0);
+  marker.position.set(0, COCKPIT_WHEEL_RADIUS, 0);
   root.add(steeringWheel);
 
   return {
@@ -213,7 +219,10 @@ export function assembleModelCar(source: THREE.Object3D, fit: CarFit, interior: 
       child.castShadow = true;
       child.receiveShadow = true;
       const materials = Array.isArray(child.material) ? child.material : [child.material];
-      for (const material of materials) material.side = THREE.FrontSide;
+      for (const material of materials) {
+        material.side = THREE.FrontSide;
+        hideBodyAgainstTheCamera(material);
+      }
     }
   });
 
@@ -230,14 +239,15 @@ export function assembleModelCar(source: THREE.Object3D, fit: CarFit, interior: 
     const geometries = createCarGeometries();
     const materials = createCarMaterials();
     const seat = addMesh(root, geometries.seat, materials.seat, false);
-    seat.position.set(0.4, 0.55, 0.85);
+    seat.position.set(COCKPIT_EYE_LATERAL, 0.48, 0.35);
     const dash = addMesh(root, geometries.dash, materials.dash, false);
-    dash.position.set(0.15, 0.82, 1.65);
-    steeringWheel.position.set(0.4, 0.98, 1.4);
+    dash.scale.set(0.42, 0.7, 0.45);
+    dash.position.set(COCKPIT_EYE_LATERAL, 0.76, COCKPIT_WHEEL_FORWARD + 0.28);
+    steeringWheel.position.set(COCKPIT_EYE_LATERAL, COCKPIT_WHEEL_HEIGHT, COCKPIT_WHEEL_FORWARD);
     const rim = addMesh(steeringWheel, geometries.steeringWheel, materials.steeringWheel, false);
     rim.position.set(0, 0, 0);
     const marker = addMesh(steeringWheel, geometries.steeringMarker, materials.steeringMarker, false);
-    marker.position.set(0, 0.16, 0);
+    marker.position.set(0, COCKPIT_WHEEL_RADIUS, 0);
     root.add(steeringWheel);
   }
 
@@ -253,6 +263,18 @@ export function assembleModelCar(source: THREE.Object3D, fit: CarFit, interior: 
 
 const highlightGeometry = new THREE.TorusGeometry(0.46, 0.03, 8, 20);
 const highlightMaterial = new THREE.MeshBasicMaterial({ color: 0xffb020 });
+
+/** La caisse Kenney affleure la caméra : on écarte les fragments trop proches. */
+function hideBodyAgainstTheCamera(material: THREE.Material): void {
+  if (!(material instanceof THREE.MeshStandardMaterial)) return;
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace(
+      'void main() {',
+      'void main() {\n\tif (length(vViewPosition) < 0.3) discard;',
+    );
+  };
+  material.customProgramCacheKey = () => 'body-near-discard';
+}
 
 function highlightFrontWheel(pivot: THREE.Group): THREE.Mesh {
   const ring = new THREE.Mesh(highlightGeometry, highlightMaterial);
