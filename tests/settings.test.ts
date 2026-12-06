@@ -103,5 +103,15 @@ describe('réglages', () => {
     const reloaded = loadSettings(store);
     expect(reloaded.vehicle.biasTurns).toBe(0.2);
     expect(reloaded.display.showBias).toBe(true);
+    expect(reloaded.display.view).toBe('chase');
+    expect(reloaded.display.highlightFrontWheels).toBe(true);
+
+    settings.update({ display: { view: 'cockpit', topViewOrientation: 'north', highlightFrontWheels: false } });
+    const views = loadSettings(store);
+    expect(views.display.view).toBe('cockpit');
+    expect(views.display.topViewOrientation).toBe('north');
+    expect(views.display.highlightFrontWheels).toBe(false);
+    expect(mergeSettings({ display: { view: 'ailleurs', topViewOrientation: 'sud' } }).display.view).toBe('chase');
+    expect(mergeSettings({ display: { view: 'ailleurs', topViewOrientation: 'sud' } }).display.topViewOrientation).toBe('car');
   });
 });

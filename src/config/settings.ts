@@ -1,3 +1,4 @@
+import { isTopOrientation, isViewId, type TopOrientation, type ViewId } from '../cameras/views';
 import { DEFAULTS } from './defaults';
 import type { SteeringParams } from '../sim/steering';
 import type { VehicleSettings } from '../sim/vehicle';
@@ -37,6 +38,9 @@ export interface Settings {
   display: {
     showBias: boolean;
     shadows: boolean;
+    view: ViewId;
+    topViewOrientation: TopOrientation;
+    highlightFrontWheels: boolean;
   };
 }
 
@@ -87,6 +91,9 @@ export function defaultSettings(): Settings {
     display: {
       showBias: DEFAULTS.display.showBias,
       shadows: DEFAULTS.display.shadows,
+      view: DEFAULTS.display.view,
+      topViewOrientation: DEFAULTS.display.topViewOrientation,
+      highlightFrontWheels: DEFAULTS.display.highlightFrontWheels,
     },
   };
 }
@@ -151,6 +158,11 @@ export function mergeSettings(raw: unknown): Settings {
     display: {
       showBias: booleanOr(display.showBias, defaults.display.showBias),
       shadows: booleanOr(display.shadows, defaults.display.shadows),
+      view: isViewId(display.view) ? display.view : defaults.display.view,
+      topViewOrientation: isTopOrientation(display.topViewOrientation)
+        ? display.topViewOrientation
+        : defaults.display.topViewOrientation,
+      highlightFrontWheels: booleanOr(display.highlightFrontWheels, defaults.display.highlightFrontWheels),
     },
   };
 }
@@ -171,7 +183,13 @@ export function saveSettings(storage: KeyValueStore, settings: Settings): void {
       steering: settings.steering,
       vehicle: { maxForwardKmh: settings.vehicle.maxForwardKmh, biasTurns: settings.vehicle.biasTurns },
       simulation: { paused: settings.simulation.paused, timeScale: settings.simulation.timeScale },
-      display: { showBias: settings.display.showBias, shadows: settings.display.shadows },
+      display: {
+        showBias: settings.display.showBias,
+        shadows: settings.display.shadows,
+        view: settings.display.view,
+        topViewOrientation: settings.display.topViewOrientation,
+        highlightFrontWheels: settings.display.highlightFrontWheels,
+      },
     };
     storage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch {

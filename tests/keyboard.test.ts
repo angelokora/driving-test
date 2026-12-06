@@ -103,4 +103,22 @@ describe('clavier du volant', () => {
     expect(consumed.frame.brake).toBe(false);
     expect(consumed.frame.pause).toBe(true);
   });
+
+  it('V, 1, 2 et 3 choisissent la vue, sans se répéter', () => {
+    let state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'KeyV' }), 0, repeatMs);
+    state = reduceKey(state, key({ type: 'keydown', code: 'KeyV', repeat: true }), 10, repeatMs);
+    let consumed = consumeKeyboard(state, 10, repeatMs);
+    expect(consumed.frame.view).toBe('next');
+    expect(consumeKeyboard(consumed.state, 20, repeatMs).frame.view).toBeNull();
+
+    state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'Digit1' }), 0, repeatMs);
+    expect(consumeKeyboard(state, 0, repeatMs).frame.view).toBe('top');
+    state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'Digit2' }), 0, repeatMs);
+    expect(consumeKeyboard(state, 0, repeatMs).frame.view).toBe('cockpit');
+    state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'Digit3' }), 0, repeatMs);
+    expect(consumeKeyboard(state, 0, repeatMs).frame.view).toBe('chase');
+
+    state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'Digit1', typing: true }), 0, repeatMs);
+    expect(consumeKeyboard(state, 0, repeatMs).frame.view).toBeNull();
+  });
 });

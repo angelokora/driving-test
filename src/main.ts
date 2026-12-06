@@ -1,4 +1,6 @@
 import './styles/tokens.css';
+import { createCameraManager } from './cameras/cameraManager';
+import { nextView } from './cameras/views';
 import { browserStorage } from './config/browserStorage';
 import { STORAGE_KEY, createSettingsStore, toSteeringParams, toVehicleSettings } from './config/settings';
 import { attachKeyboard } from './input/keyboard';
@@ -13,6 +15,7 @@ import { bodyPoint, resetVehicle, stepVehicle, type VehicleState } from './sim/v
 import { createOffTrackIndicator, showLoading, showWebGLError } from './ui/offTrack';
 import { createSettingsPanel } from './ui/settingsPanel';
 import { createSteeringHud } from './ui/steeringHud';
+import { createViewMenu } from './ui/viewMenu';
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('#app introuvable');
@@ -65,6 +68,9 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
   let loop = createLoop();
   let travel = 0;
   const keyboard = attachKeyboard(window, () => settingsStore.get().steering.repeatMs);
+  const cameras = createCameraManager(camera);
+  const menu = createViewMenu(document.body, (view) => settingsStore.update({ display: { view } }));
+  attachTopZoom(renderer.domElement, () => settingsStore.get().display.view === 'top', (delta) => cameras.zoom(delta));
   const hud = createSteeringHud(document.body);
   const offTrack = createOffTrackIndicator(document.body);
   createSettingsPanel(settingsStore, {
@@ -76,6 +82,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
 
   const wheelbase = () => settingsStore.get().vehicle.wheelbase;
   let last = performance.now();
+  let activeView = settingsStore.get().display.view;
   renderer.setAnimationLoop((time) => {
     const frameDt = Math.max((time - last) / 1000, 0);
     last = time;
@@ -87,6 +94,11 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     if (input.reset) {
       vehicle = spawn();
       travel = 0;
+    }
+    if (input.view) {
+      const current = settingsStore.get().display.view;
+      const view = input.view === 'next' ? nextView(current) : input.view;
+      if (view !== current) settingsStore.update({ display: { view } });
     }
 
     const settings = settingsStore.get();
@@ -117,6 +129,8 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     );
 
     updateCar(player, vehicle, steering.wheelTurns, steering.roadWheelAngle, travel);
+    const highlight = settings.display.view === 'top' && settings.display.highlightFrontWheels;
+    for (const ring of player.frontHighlights) ring.visible = highlight;
     world.setShadows(settings.display.shadows);
 
     const off = [WHEEL_LATERAL, -WHEEL_LATERAL].some((lateral) =>
@@ -136,16 +150,44 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
       exerciseHidesBias: false,
     });
 
-    // provisoire, remplacée par #8
-    const follow = 8;
-    const height = 3.4;
-    camera.position.set(
-      vehicle.x - Math.sin(vehicle.heading) * follow,
-      height,
-      vehicle.z - Math.cos(vehicle.heading) * follow,
-    );
-    camera.lookAt(vehicle.x, 1, vehicle.z);
+    menu.setActive(settings.display.view);
+    if (settings.display.view === 'chase' && activeView !== 'chase') cameras.resetChase();
+    activeView = settings.display.view;
+    cameras.update(vehicle, frameDt, settings.display.view, settings.display.topViewOrientation);
     renderer.render(scene, camera);
+  });
+}
+
+function attachTopZoom(element: HTMLElement, isTop: () => boolean, zoom: (delta: number) => void): void {
+  element.addEventListener(
+    'wheel',
+    (event) => {
+      if (!isTop()) return;
+      event.preventDefault();
+      zoom(event.deltaY);
+    },
+    { passive: false },
+  );
+  let pinch: number | null = null;
+  element.addEventListener(
+    'touchmove',
+    (event) => {
+      if (!isTop() || event.touches.length < 2) {
+        pinch = null;
+        return;
+      }
+      const first = event.touches[0];
+      const second = event.touches[1];
+      if (!first || !second) return;
+      const distance = Math.hypot(first.clientX - second.clientX, first.clientY - second.clientY);
+      if (pinch !== null) zoom(pinch - distance);
+      pinch = distance;
+      event.preventDefault();
+    },
+    { passive: false },
+  );
+  element.addEventListener('touchend', () => {
+    pinch = null;
   });
 }
 
