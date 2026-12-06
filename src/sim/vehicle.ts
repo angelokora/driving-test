@@ -32,12 +32,26 @@ export interface VehicleState {
   holdMs: number;
 }
 
+export interface VehiclePose {
+  x: number;
+  z: number;
+  heading: number;
+}
+
 export function createVehicleState(): VehicleState {
   return { x: 0, z: 0, heading: 0, speed: 0, gear: 'forward', holdMs: 0 };
 }
 
-export function resetVehicle(): VehicleState {
-  return createVehicleState();
+export function resetVehicle(pose: VehiclePose = { x: 0, z: 0, heading: 0 }): VehicleState {
+  return { ...createVehicleState(), x: pose.x, z: pose.z, heading: pose.heading };
+}
+
+/** Point du châssis. `lateral` positif = gauche de la voiture (+X local), `forward` vers l'avant. */
+export function bodyPoint(pose: VehiclePose, lateral: number, forward: number): { x: number; z: number } {
+  return {
+    x: pose.x + lateral * Math.cos(pose.heading) + forward * Math.sin(pose.heading),
+    z: pose.z - lateral * Math.sin(pose.heading) + forward * Math.cos(pose.heading),
+  };
 }
 
 export function integrateBicycle(
