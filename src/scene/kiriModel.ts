@@ -62,6 +62,18 @@ export function isKiriGlass(name: string): boolean {
   return GLASS_PANES.has(name);
 }
 
+/** Peinture de caisse. Le FBX la multiplie par une DiffuseColor très sombre. */
+export const BODY_PAINT_TEXTURE = 'Generic_bodymat_dif';
+
+/**
+ * Vrai seulement pour une pièce de carrosserie dont la texture diffuse est la peinture.
+ * Vitres, pneus et intérieur restent à leur couleur d'origine.
+ */
+export function paintsBodyWhite(meshName: string, textureName: string | null | undefined): boolean {
+  if (!textureName || !isKiriBody(meshName)) return false;
+  return stemOf(fileName(textureName)) === stemOf(BODY_PAINT_TEXTURE);
+}
+
 /** Demi plus grande arête : le pneu est rond, l'épaisseur est la petite arête. */
 export function wheelRadiusOf(size: Vec3): number {
   return Math.max(Math.abs(size.x), Math.abs(size.y), Math.abs(size.z)) / 2;

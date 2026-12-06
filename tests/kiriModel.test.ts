@@ -6,6 +6,7 @@ import {
   isKiriGlass,
   KIRI_TEXTURE_FILES,
   MISSING_TEXTURE_URL,
+  paintsBodyWhite,
   placeWheel,
   redirectTextureUrl,
   steeringSpin,
@@ -150,5 +151,19 @@ describe('alignement des roues Kiri', () => {
     expect(MISSING_TEXTURE_URL.startsWith('data:')).toBe(true);
     const model = '/assets/models/kiri86/kiri86.fbx';
     expect(redirectTextureUrl(model, KIRI_TEXTURE_FILES)).toBe(model);
+  });
+
+  it('blanchit la carrosserie peinte, pas les vitres, les pneus ni l’intérieur', () => {
+    expect(paintsBodyWhite('kiri86_Body', 'Generic_bodymat_dif.jpg')).toBe(true);
+    expect(paintsBodyWhite('kiri86_Hood', '/assets/models/kiri86/Generic_bodymat_dif.png')).toBe(true);
+    expect(paintsBodyWhite('kiri86_Bumper_front', 'Generic_bodymat_dif.jpg')).toBe(true);
+    expect(paintsBodyWhite('kiri86_Wheel_FL', 'Generic_bodymat_dif.jpg')).toBe(false);
+    expect(paintsBodyWhite('kiri86_Wheel_FR', 'RB1c_Tire_1k_Dif.jpg')).toBe(false);
+    expect(paintsBodyWhite('kiri86_Windshield', 'Generic_bodymat_dif.jpg')).toBe(false);
+    expect(paintsBodyWhite('kiri86_Glass_Driver', 'UCB_Lights_and_Glass_Dif.jpg')).toBe(false);
+    expect(paintsBodyWhite('kiri86_Interior', 'Generic_bodymat_dif.jpg')).toBe(false);
+    expect(paintsBodyWhite('kiri86_Interior', 'UCB_BOTTOM_GT_Dif.png')).toBe(false);
+    expect(paintsBodyWhite('kiri86_Body', 'RB1c_Tire_1k_Dif.jpg')).toBe(false);
+    expect(paintsBodyWhite('kiri86_Body_Badges', 'Carbadges_misc_U_dif.png')).toBe(false);
   });
 });
