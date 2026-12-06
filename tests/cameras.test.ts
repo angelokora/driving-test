@@ -2,13 +2,18 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createChaseState, chaseDesired, placeChase } from '../src/cameras/chaseCamera';
 import {
+  COCKPIT_DASH_TOP,
+  COCKPIT_EYE_FORWARD,
   COCKPIT_EYE_HEIGHT,
   COCKPIT_FOV,
   COCKPIT_LOOK_DOWN,
+  COCKPIT_WHEEL_AHEAD,
+  COCKPIT_WHEEL_DROP,
   COCKPIT_WHEEL_HEIGHT,
   COCKPIT_WHEEL_RADIUS,
   cockpitWheelDistance,
   placeCockpit,
+  wheelRimTop,
 } from '../src/cameras/cockpitCamera';
 import { clampTopHeight, placeTop } from '../src/cameras/topCamera';
 import { createCameraManager } from '../src/cameras/cameraManager';
@@ -86,9 +91,18 @@ describe('vues', () => {
     expect(vehicle).toEqual(pose(0));
   });
 
-  it('le volant d’habitacle fait 38 cm, 55 cm devant les yeux et 25 cm plus bas', () => {
+  it('le volant d’habitacle fait 38 cm, 65 cm devant les yeux et 38 cm plus bas', () => {
     expect(COCKPIT_WHEEL_RADIUS * 2).toBeCloseTo(0.38);
-    expect(cockpitWheelDistance()).toBeCloseTo(Math.hypot(0.55, 0.25), 2);
-    expect(COCKPIT_EYE_HEIGHT - COCKPIT_WHEEL_HEIGHT).toBeCloseTo(0.25);
+    expect(cockpitWheelDistance()).toBeCloseTo(Math.hypot(COCKPIT_WHEEL_AHEAD, COCKPIT_WHEEL_DROP), 2);
+    expect(COCKPIT_WHEEL_AHEAD).toBeCloseTo(0.65);
+    expect(COCKPIT_WHEEL_DROP).toBeCloseTo(0.38);
+    expect(COCKPIT_EYE_HEIGHT - COCKPIT_WHEEL_HEIGHT).toBeCloseTo(COCKPIT_WHEEL_DROP);
+  });
+
+  it('garde le haut de la jante sous les yeux et la planche sous la jante', () => {
+    const rimTop = wheelRimTop();
+    expect(COCKPIT_EYE_FORWARD).toBeCloseTo(1.2);
+    expect(rimTop).toBeLessThan(COCKPIT_EYE_HEIGHT);
+    expect(COCKPIT_DASH_TOP).toBeLessThan(rimTop);
   });
 });
