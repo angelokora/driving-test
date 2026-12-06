@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { consumeKeyboard, createKeyboardState, reduceKey, type KeyEvent } from '../src/input/keyboard';
+import { consumeKeyboard, createKeyboardState, reduceKey, releaseAll, type KeyEvent } from '../src/input/keyboard';
 
 const repeatMs = 150;
 
@@ -79,5 +79,28 @@ describe('clavier du volant', () => {
     expect(consumed.frame.pause).toBe(true);
     expect(consumed.frame.reset).toBe(true);
     expect(consumeKeyboard(consumed.state, 40, repeatMs).frame.pause).toBe(false);
+  });
+
+  it('releaseAll lâche les touches tenues et garde la file', () => {
+    let state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'ArrowLeft' }), 0, repeatMs);
+    state = reduceKey(state, key({ type: 'keydown', code: 'ArrowRight' }), 0, repeatMs);
+    state = reduceKey(state, key({ type: 'keydown', code: 'ArrowUp' }), 0, repeatMs);
+    state = reduceKey(state, key({ type: 'keydown', code: 'ArrowDown' }), 0, repeatMs);
+    state = reduceKey(state, key({ type: 'keydown', code: 'Space' }), 0, repeatMs);
+    state = reduceKey(state, key({ type: 'keydown', code: 'KeyC' }), 0, repeatMs);
+
+    const released = releaseAll(state);
+    expect(released.left.held).toBe(false);
+    expect(released.right.held).toBe(false);
+    expect(released.throttle).toBe(false);
+    expect(released.brake).toBe(false);
+    expect(released.queued).toEqual(['steerLeft', 'steerRight', 'center']);
+    expect(released.edges).toEqual(['pause']);
+
+    const consumed = consumeKeyboard(released, 5000, repeatMs);
+    expect(consumed.frame.steering).toEqual(['steerLeft', 'steerRight', 'center']);
+    expect(consumed.frame.throttle).toBe(false);
+    expect(consumed.frame.brake).toBe(false);
+    expect(consumed.frame.pause).toBe(true);
   });
 });

@@ -58,6 +58,17 @@ function releaseHold(): HoldState {
   return { held: false, nextAt: null };
 }
 
+/** Lâche volant, accélérateur et frein. La file (`queued`, `edges`) est conservée. */
+export function releaseAll(state: KeyboardState): KeyboardState {
+  return {
+    ...state,
+    left: releaseHold(),
+    right: releaseHold(),
+    throttle: false,
+    brake: false,
+  };
+}
+
 export function reduceKey(state: KeyboardState, event: KeyEvent, now: number, repeatMs: number): KeyboardState {
   if (event.repeat || event.typing) return state;
 
@@ -179,8 +190,18 @@ export function attachKeyboard(target: EventTarget, getRepeatMs: () => number): 
     );
   };
 
+  const onBlur = () => {
+    state = releaseAll(state);
+  };
+
+  const onVisibility = () => {
+    if (document.hidden) state = releaseAll(state);
+  };
+
   target.addEventListener('keydown', onKeyDown);
   target.addEventListener('keyup', onKeyUp);
+  target.addEventListener('blur', onBlur);
+  document.addEventListener('visibilitychange', onVisibility);
 
   return {
     consume(now: number) {
@@ -194,6 +215,8 @@ export function attachKeyboard(target: EventTarget, getRepeatMs: () => number): 
     dispose() {
       target.removeEventListener('keydown', onKeyDown);
       target.removeEventListener('keyup', onKeyUp);
+      target.removeEventListener('blur', onBlur);
+      document.removeEventListener('visibilitychange', onVisibility);
     },
   };
 }
