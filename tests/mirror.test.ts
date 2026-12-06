@@ -2,7 +2,12 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { COCKPIT_ROOF_FORWARD } from '../src/cameras/cockpitCamera';
 import { MIRROR_ASPECT, MIRROR_HEIGHT, rearMirrorView } from '../src/cameras/mirrorCamera';
-import { flipHorizontalUvs } from '../src/scene/mirrorOverlay';
+import {
+  createMirrorOverlay,
+  flipHorizontalUvs,
+  mirrorViewport,
+  type MirrorRenderer,
+} from '../src/scene/mirrorOverlay';
 import { markPlayerOnly, PLAYER_LAYER, showPlayerTo } from '../src/scene/playerLayer';
 import { bodyPoint, type VehiclePose } from '../src/sim/vehicle';
 import { HELP_TEXT } from '../src/ui/helpOverlay';
@@ -59,8 +64,94 @@ describe('rétroviseur', () => {
     expect(light.layers.test(body.layers)).toBe(true);
   });
 
+  it('calcule le viewport en pixels CSS, sans pixelRatio', () => {
+    const rect = { x: 16, y: 80, width: 280, height: 90 };
+    const canvas = { left: 8, top: 12, width: 1440, height: 900 };
+    const expected = {
+      x: 16 - 8,
+      y: 900 - (80 - 12) - 90,
+      width: 280,
+      height: 90,
+    };
+    const view = mirrorViewport(rect, canvas);
+    expect(view).toEqual(expected);
+    for (const pixelRatio of [2, 3]) {
+      expect(view).not.toEqual({
+        x: expected.x * pixelRatio,
+        y: expected.y * pixelRatio,
+        width: expected.width * pixelRatio,
+        height: expected.height * pixelRatio,
+      });
+    }
+  });
+
+  it('rend le rétroviseur puis restaure viewport, scissor et autoClear', () => {
+    const renderer = fakeRenderer();
+    const overlay = createMirrorOverlay(renderer);
+    const before = snapshot(renderer);
+    overlay.capture(new THREE.Scene(), { x: 0, z: 0, heading: 0 });
+    expect(renderer.viewportSets).not.toContainEqual([0, 0, 480, 160]);
+    const rect = { x: 20, y: 40, width: 300, height: 100 };
+    overlay.present(rect);
+    const view = mirrorViewport(rect, { left: 0, top: 0, width: 800, height: 600 });
+    expect(renderer.viewportSets).toContainEqual([view.x, view.y, view.width, view.height]);
+    expect(snapshot(renderer)).toEqual(before);
+    overlay.dispose();
+  });
+
   it('mentionne la touche M dans l’aide', () => {
     expect(HELP_TEXT).toContain('M affiche le rétroviseur');
     expect(HELP_TEXT).not.toContain('M replace');
   });
 });
+
+function fakeRenderer(): MirrorRenderer & { viewportSets: number[][] } {
+  const viewport = new THREE.Vector4(0, 0, 800, 600);
+  const scissor = new THREE.Vector4(4, 5, 120, 40);
+  let scissorTest = true;
+  let renderTarget: THREE.WebGLRenderTarget | null = null;
+  const viewportSets: number[][] = [];
+  return {
+    autoClear: true,
+    shadowMap: { enabled: true },
+    domElement: {
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }),
+    },
+    viewportSets,
+    getViewport(target) {
+      return target.copy(viewport);
+    },
+    setViewport(x, y, width, height) {
+      viewport.set(x, y, width, height);
+      viewportSets.push([x, y, width, height]);
+    },
+    getScissor(target) {
+      return target.copy(scissor);
+    },
+    setScissor(x, y, width, height) {
+      scissor.set(x, y, width, height);
+    },
+    getScissorTest: () => scissorTest,
+    setScissorTest(enabled) {
+      scissorTest = enabled;
+    },
+    getRenderTarget: () => renderTarget,
+    setRenderTarget(target) {
+      renderTarget = target;
+    },
+    clear() {},
+    render() {},
+  };
+}
+
+function snapshot(renderer: MirrorRenderer) {
+  const viewport = renderer.getViewport(new THREE.Vector4());
+  const scissor = renderer.getScissor(new THREE.Vector4());
+  return {
+    autoClear: renderer.autoClear,
+    scissorTest: renderer.getScissorTest(),
+    renderTarget: renderer.getRenderTarget(),
+    viewport: [viewport.x, viewport.y, viewport.z, viewport.w],
+    scissor: [scissor.x, scissor.y, scissor.z, scissor.w],
+  };
+}
