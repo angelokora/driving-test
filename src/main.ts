@@ -6,7 +6,7 @@ import { STORAGE_KEY, createSettingsStore, toSteeringParams, toVehicleSettings }
 import { attachKeyboard } from './input/keyboard';
 import { attachPointerSteering } from './input/pointerSteering';
 import { loadDrivingAssets } from './scene/assets';
-import { assembleModelCar, createCar, createCarGeometries, createCarMaterials, updateCar, WHEEL_LATERAL } from './scene/car';
+import { assembleModelCar, createCar, createCarGeometries, createCarMaterials, setTopWheelCue, updateCar, WHEEL_LATERAL } from './scene/car';
 import { createParkingGuide } from './scene/parkingGuide';
 import { createTireTracks } from './scene/tireTracks';
 import { createTrackObject, type RoadTextures } from './scene/trackMesh';
@@ -283,8 +283,6 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     parkingGuide.update(showGuide && parking ? parking.course().spot : null);
     trajectory.update(vehicle, steering.roadWheelAngle, settings.display.showTrajectory || showGuide);
     tracks.update(vehicle, travel, settings.display.showTireTracks);
-    const highlight = settings.display.view === 'top' && settings.display.highlightFrontWheels;
-    for (const ring of player.frontHighlights) ring.visible = highlight;
     world.setShadows(settings.display.shadows);
 
     const off = [WHEEL_LATERAL, -WHEEL_LATERAL].some((lateral) =>
@@ -315,6 +313,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     if (settings.display.view === 'chase' && activeView !== 'chase') cameras.resetChase();
     activeView = settings.display.view;
     cameras.update(vehicle, frameDt, settings.display.view, settings.display.topViewOrientation);
+    setTopWheelCue(player, cameras.view === 'top' && settings.display.highlightFrontWheels);
     renderer.render(scene, camera);
   });
 }

@@ -7,6 +7,8 @@ import type { VehiclePose } from '../sim/vehicle';
 
 export interface CameraManager {
   topHeight: number;
+  /** Dernière vue demandée à `update`. */
+  readonly view: ViewId;
   update(pose: VehiclePose, dt: number, view: ViewId, orientation: TopOrientation): void;
   zoom(delta: number): void;
   resetChase(): void;
@@ -15,13 +17,18 @@ export interface CameraManager {
 export function createCameraManager(camera: THREE.PerspectiveCamera): CameraManager {
   const chase: ChaseState = createChaseState();
   let topHeight = TOP_HEIGHT_DEFAULT;
+  let view: ViewId = 'chase';
   return {
     get topHeight() {
       return topHeight;
     },
-    update(pose, dt, view, orientation) {
-      if (view === 'top') placeTop(camera, pose, topHeight, orientation);
-      else if (view === 'cockpit') placeCockpit(camera, pose);
+    get view() {
+      return view;
+    },
+    update(pose, dt, next, orientation) {
+      view = next;
+      if (next === 'top') placeTop(camera, pose, topHeight, orientation);
+      else if (next === 'cockpit') placeCockpit(camera, pose);
       else placeChase(camera, pose, dt, chase);
     },
     zoom(delta) {
