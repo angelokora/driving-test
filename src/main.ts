@@ -1,8 +1,16 @@
 import * as THREE from 'three';
 import './styles/tokens.css';
+import { DEFAULTS } from './config/defaults';
+import { attachKeyboard } from './input/keyboard';
+import {
+  applySteeringIntent,
+  createSteering,
+  stepAutoCenter,
+  type SteeringParams,
+  type SteeringState,
+} from './sim/steering';
 
-// Squelette du ticket #1 : scène minimale pour vérifier la chaîne de build.
-// La boucle de simulation, la voiture et le circuit arrivent dans les tickets suivants.
+// Scène minimale du ticket #1. Le volant (#3) est branché ; la voiture bougera au ticket #4.
 
 const app = document.querySelector<HTMLDivElement>('#app');
 if (!app) throw new Error('#app introuvable');
@@ -44,4 +52,29 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-renderer.setAnimationLoop(() => renderer.render(scene, camera));
+const steeringParams: SteeringParams = {
+  maxTurns: DEFAULTS.steering.maxTurns,
+  stepTurns: DEFAULTS.steering.stepTurns,
+  steeringRatio: DEFAULTS.steering.steeringRatio,
+  autoCenter: DEFAULTS.steering.autoCenter,
+  autoCenterTurnsPerSecond: DEFAULTS.steering.autoCenterTurnsPerSecond,
+  biasTurns: 0,
+};
+
+let steering: SteeringState = createSteering(steeringParams);
+const keyboard = attachKeyboard(window, () => DEFAULTS.steering.repeatMs);
+
+let last = performance.now();
+renderer.setAnimationLoop((time) => {
+  const frameDt = Math.min(Math.max((time - last) / 1000, 0), 0.25);
+  last = time;
+
+  for (const intent of keyboard.consume(time)) {
+    steering = applySteeringIntent(steering, intent, steeringParams);
+  }
+  if (!keyboard.isSteerHeld()) {
+    steering = stepAutoCenter(steering, frameDt, steeringParams);
+  }
+
+  renderer.render(scene, camera);
+});
