@@ -142,6 +142,7 @@ La touche V passe à la vue suivante. Un menu à l'écran permet aussi de choisi
 
 - **Trajectoire prévue** : on intègre le modèle sur les 15 prochains mètres avec l'angle actuel des roues, et on dessine une ligne au sol (devant en marche avant, derrière en marche arrière). Activée par défaut.
 - **Traces de pneus** : traces au sol des quatre roues, avec un nombre de points limité (buffer circulaire). Bouton « effacer les traces ».
+- **Rétroviseur** : rectangle en haut à gauche de l'écran (sans chevaucher la barre du haut) qui montre ce qui se passe derrière la voiture, vu depuis le rétroviseur intérieur. L'image est inversée gauche-droite, comme dans un vrai miroir. Disponible dans les trois vues. Désactivé par défaut, activé avec la touche M ou dans les réglages ; l'état est mémorisé.
 
 ### 5.4 Panneau de réglages
 
@@ -149,7 +150,7 @@ Avec `lil-gui`, sur le côté. Groupes :
 
 - Volant : pas, répétition, butée, démultiplication, retour au centre.
 - Voiture : dérive, dérive aléatoire (bouton), vitesse max.
-- Affichage : vue, orientation de la vue de dessus, trajectoire, traces, roues en évidence, ombres.
+- Affichage : vue, orientation de la vue de dessus, trajectoire, traces, roues en évidence, rétroviseur, ombres.
 - Simulation : pause, ralenti, réinitialiser la position.
 
 Les réglages sont gardés dans `localStorage` (lecture et écriture dans un `try/catch`, avec repli sur les valeurs par défaut).
@@ -165,6 +166,7 @@ Les réglages sont gardés dans `localStorage` (lecture et écriture dans un `tr
 | V, 1, 2, 3 | Changer de vue |
 | Espace | Pause |
 | R | Replacer la voiture au départ |
+| M | Afficher ou masquer le rétroviseur |
 
 Quand la fenêtre perd le focus (changement d'application, d'onglet), toutes les touches sont considérées comme relâchées.
 
