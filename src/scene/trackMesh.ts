@@ -1,11 +1,17 @@
 import * as THREE from 'three';
 import { sampleCenterline, type Pose, type Track } from '../sim/track';
 
-function ribbonGeometry(samples: Pose[], halfWidth: number, y: number): THREE.BufferGeometry {
+function ribbonGeometry(samples: Pose[], halfWidth: number, y: number, tile = 3): THREE.BufferGeometry {
   const positions: number[] = [];
   const normals: number[] = [];
+  const uvs: number[] = [];
   const indices: number[] = [];
-  for (const sample of samples) {
+  let distance = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const sample = samples[i];
+    const previous = samples[i - 1];
+    if (!sample) continue;
+    if (previous) distance += Math.hypot(sample.x - previous.x, sample.z - previous.z);
     const rightX = -Math.cos(sample.heading);
     const rightZ = Math.sin(sample.heading);
     positions.push(
@@ -17,6 +23,8 @@ function ribbonGeometry(samples: Pose[], halfWidth: number, y: number): THREE.Bu
       sample.z + rightZ * halfWidth,
     );
     normals.push(0, 1, 0, 0, 1, 0);
+    const across = (halfWidth * 2) / tile;
+    uvs.push(0, distance / tile, across, distance / tile);
   }
   const count = samples.length;
   for (let i = 0; i < count; i++) {
@@ -28,6 +36,7 @@ function ribbonGeometry(samples: Pose[], halfWidth: number, y: number): THREE.Bu
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
   geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
   geometry.setIndex(indices);
   return geometry;
 }
@@ -72,22 +81,39 @@ function dashGeometry(samples: Pose[], width: number, y: number): THREE.BufferGe
   return geometry;
 }
 
-export function createTrackObject(track: Track): THREE.Group {
+export interface RoadTextures {
+  asphalt: { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture };
+  grass: { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture };
+}
+
+export function createTrackObject(track: Track, textures?: RoadTextures): THREE.Group {
   const group = new THREE.Group();
   const samples = sampleCenterline(track, 1);
   const half = track.width / 2;
 
   const grass = new THREE.Mesh(
     new THREE.PlaneGeometry(400, 400),
-    new THREE.MeshStandardMaterial({ color: 0x3d7a3a, roughness: 1 }),
+    new THREE.MeshStandardMaterial(
+      textures
+        ? { map: textures.grass.map, normalMap: textures.grass.normalMap, roughnessMap: textures.grass.roughnessMap }
+        : { color: 0x3d7a3a, roughness: 1 },
+    ),
   );
   grass.rotation.x = -Math.PI / 2;
   grass.receiveShadow = true;
   group.add(grass);
 
   const asphalt = new THREE.Mesh(
-    ribbonGeometry(samples, half, 0.02),
-    new THREE.MeshStandardMaterial({ color: 0x3c4048, roughness: 0.92 }),
+    ribbonGeometry(samples, half, 0.02, 3),
+    new THREE.MeshStandardMaterial(
+      textures
+        ? {
+            map: textures.asphalt.map,
+            normalMap: textures.asphalt.normalMap,
+            roughnessMap: textures.asphalt.roughnessMap,
+          }
+        : { color: 0x3c4048, roughness: 0.92 },
+    ),
   );
   asphalt.receiveShadow = true;
   group.add(asphalt);

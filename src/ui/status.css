@@ -22,3 +22,16 @@
 .webgl-error {
   top: 40%;
 }
+
+.loading-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  font-size: var(--font-size-lg);
+}
