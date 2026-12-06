@@ -28,6 +28,8 @@
   --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 
   --size-steering-wheel: 180px;
+  /* Largeur du panneau lil-gui, réservée par la barre du haut. */
+  --size-settings-panel: 245px;
 }
 
 html,

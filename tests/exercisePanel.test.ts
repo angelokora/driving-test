@@ -18,6 +18,7 @@ class FakeNode {
     },
   };
   textContent: string | null = null;
+  title = '';
   hidden = false;
   type = '';
   disabled = false;
@@ -160,12 +161,21 @@ describe('panneau des consignes', () => {
     const choices: string[] = [];
     createExerciseMenu(new FakeNode() as unknown as HTMLElement, (choice) => choices.push(choice));
     const free = find(created, 'Conduite libre');
-    const drill = find(created, 'Consignes du moniteur');
+    const drill = find(created, 'Consignes');
     expect(free.className).toContain('is-active');
     expect(drill.className).not.toContain('is-active');
     drill.dispatch('click');
     expect(choices).toEqual(['instructor']);
     expect(drill.className).toContain('is-active');
     expect(free.className).not.toContain('is-active');
+  });
+
+  it('affiche des libellés courts pour les exercices longs', () => {
+    const created = installDocument();
+    createExerciseMenu(new FakeNode() as unknown as HTMLElement, () => undefined);
+    expect(find(created, 'Tout droit').title).toBe('Trouver le vrai tout droit');
+    expect(find(created, 'Créneau').textContent).toBe('Créneau');
+    expect(find(created, 'Consignes').title).toBe('Consignes du moniteur');
+    expect(created.some((node) => node.textContent === 'Trouver le vrai tout droit')).toBe(false);
   });
 });

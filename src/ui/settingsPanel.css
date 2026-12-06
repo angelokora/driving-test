@@ -1,5 +1,7 @@
 /* lil-gui injecte sa feuille. Ces variables, plus spécifiques, la raccordent aux tokens. */
 .lil-gui.driving-settings {
+  --width: var(--size-settings-panel);
+  width: var(--size-settings-panel);
   --background-color: var(--color-surface);
   --text-color: var(--color-text);
   --title-background-color: var(--color-bg);

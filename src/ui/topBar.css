@@ -1,13 +1,16 @@
 .top-dock {
   position: fixed;
   top: var(--space-4);
-  left: 50%;
+  left: var(--space-4);
+  right: calc(var(--size-settings-panel) + var(--space-4));
   z-index: 2;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-3);
-  width: min(42rem, calc(100% - var(--space-6)));
+  width: auto;
+  max-width: 42rem;
+  margin-inline: auto;
   pointer-events: none;
 }
 
@@ -34,8 +37,17 @@
 .view-menu,
 .exercise-menu {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: var(--space-2);
+}
+
+@media (max-width: 699px) {
+  .top-dock {
+    top: calc(var(--space-4) + 2.5rem);
+    right: var(--space-4);
+  }
 }
 
 .top-bar__label {
