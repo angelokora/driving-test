@@ -152,7 +152,7 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
     for (const controller of gui.controllersRecursive()) controller.updateDisplay();
   });
 
-  if (window.matchMedia('(max-width: 699px)').matches) gui.close();
+  gui.close();
 
   return {
     destroy() {

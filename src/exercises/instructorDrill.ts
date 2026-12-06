@@ -32,6 +32,8 @@ export interface DrillSnapshot {
   success: boolean;
   finished: boolean;
   ghost: boolean;
+  /** Consigne en cours, de 1 à 10. */
+  step: number;
   result: ExerciseResult | null;
 }
 
@@ -198,6 +200,7 @@ export function createInstructorDrill(rng: () => number = Math.random): Instruct
         success,
         finished,
         ghost,
+        step: cue ? completed + 1 : completed,
         result: score(),
       };
     },

@@ -18,6 +18,9 @@ import { TRACK, isOnTrack } from './sim/track';
 import { bodyPoint, resetVehicle, stepVehicle, type VehicleState } from './sim/vehicle';
 import { createExerciseMenu, type ExerciseMenu } from './ui/exerciseMenu';
 import { browserSpeech, createExercisePanel } from './ui/exercisePanel';
+import { createHelpOverlay } from './ui/helpOverlay';
+import { createInstructionBanner } from './ui/instructionBanner';
+import { createTopDock } from './ui/topBar';
 import { createOffTrackIndicator, showLoading, showWebGLError } from './ui/offTrack';
 import { createSettingsPanel } from './ui/settingsPanel';
 import { createSteeringHud } from './ui/steeringHud';
@@ -78,7 +81,8 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
   let travel = 0;
   const keyboard = attachKeyboard(window, () => settingsStore.get().steering.repeatMs);
   const cameras = createCameraManager(camera);
-  const menu = createViewMenu(document.body, (view) => settingsStore.update({ display: { view } }));
+  const dock = createTopDock(document.body);
+  const menu = createViewMenu(dock.addGroup('Vue'), (view) => settingsStore.update({ display: { view } }));
   attachTopZoom(renderer.domElement, () => settingsStore.get().display.view === 'top', (delta) => cameras.zoom(delta));
   const hud = createSteeringHud(document.body);
   const pedals: PedalInput = { throttle: false, brake: false };
@@ -88,20 +92,20 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     pointerTurns += delta;
   });
   const offTrack = createOffTrackIndicator(document.body);
-  const exerciseDock = document.createElement('div');
-  exerciseDock.className = 'exercise-dock';
-  document.body.append(exerciseDock);
   let exerciseMenu: ExerciseMenu;
+  const instruction = createInstructionBanner(dock.element);
   const exercisePanel = createExercisePanel(
-    exerciseDock,
+    dock.element,
+    instruction,
     browserSpeech(),
     (turns) => hud.setGhost(turns),
     () => exerciseMenu.setActive('free'),
   );
-  exerciseMenu = createExerciseMenu(exerciseDock, (choice) => {
+  exerciseMenu = createExerciseMenu(dock.addGroup('Exercice'), (choice) => {
     if (choice === 'free') exercisePanel.close();
     else exercisePanel.open(createInstructorDrill());
   });
+  createHelpOverlay(document.body, browserStorage());
   createSettingsPanel(settingsStore, {
     onResetVehicle: () => {
       vehicle = spawn();

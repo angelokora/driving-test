@@ -16,12 +16,7 @@ export function createExerciseMenu(parent: HTMLElement, onSelect: (choice: Exerc
   const menu = document.createElement('div');
   menu.className = 'exercise-menu';
   menu.setAttribute('role', 'group');
-  menu.setAttribute('aria-label', 'Exercices');
-
-  const title = document.createElement('span');
-  title.className = 'exercise-menu__title';
-  title.textContent = 'Exercices';
-  menu.append(title);
+  menu.setAttribute('aria-label', 'Exercice');
 
   const buttons = new Map<ExerciseChoice, HTMLButtonElement>();
   for (const choice of CHOICES) {
