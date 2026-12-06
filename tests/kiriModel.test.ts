@@ -4,7 +4,10 @@ import {
   alignmentColumns,
   isKiriBody,
   isKiriGlass,
+  KIRI_TEXTURE_FILES,
+  MISSING_TEXTURE_URL,
   placeWheel,
+  redirectTextureUrl,
   steeringSpin,
   wheelRadiusOf,
   type Vec3,
@@ -135,5 +138,17 @@ describe('alignement des roues Kiri', () => {
     expect(isKiriBody('kiri86_Wheel_FL')).toBe(false);
     expect(isKiriGlass('kiri86_Windshield')).toBe(true);
     expect(isKiriGlass('kiri86_Headlights_Glass')).toBe(false);
+  });
+
+  it('redirige une texture .png vers le .jpg présent, et n’envoie pas les absentes sur le réseau', () => {
+    const png = '/assets/models/kiri86/Generic_bodymat_dif.png';
+    expect(redirectTextureUrl(png, KIRI_TEXTURE_FILES)).toBe('/assets/models/kiri86/Generic_bodymat_dif.jpg');
+    const jpg = '/assets/models/kiri86/Generic_bodymat_dif.jpg';
+    expect(redirectTextureUrl(jpg, KIRI_TEXTURE_FILES)).toBe(jpg);
+    const missing = '/assets/models/kiri86/Reflections_1_ENV.jpg';
+    expect(redirectTextureUrl(missing, KIRI_TEXTURE_FILES)).toBe(MISSING_TEXTURE_URL);
+    expect(MISSING_TEXTURE_URL.startsWith('data:')).toBe(true);
+    const model = '/assets/models/kiri86/kiri86.fbx';
+    expect(redirectTextureUrl(model, KIRI_TEXTURE_FILES)).toBe(model);
   });
 });

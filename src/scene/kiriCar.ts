@@ -6,6 +6,8 @@ import {
   alignmentColumns,
   isKiriBody,
   isKiriGlass,
+  KIRI_TEXTURE_FILES,
+  redirectTextureUrl,
   steeringSpin,
   wheelRadiusOf,
   type Vec3,
@@ -14,7 +16,10 @@ import {
 import { markPlayerOnly } from './playerLayer';
 
 export const GLASS_OPACITY = 0.25;
+/** Appoint chaud, assez fort pour lire le volant sans éclairer la route. */
+export const CABIN_LIGHT_INTENSITY = 12;
 const ACCENT = 0xffb020;
+const MARKER_HEIGHT = 0.08;
 
 const WHEELS = {
   frontLeft: 'kiri86_Wheel_FL',
@@ -26,7 +31,9 @@ const WHEELS = {
 const STEERING = 'kiri86_Steering_Wheel';
 
 export function loadKiriModel(maxAnisotropy = 1): Promise<THREE.Group> {
-  const loader = new FBXLoader();
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier((url) => redirectTextureUrl(url, KIRI_TEXTURE_FILES));
+  const loader = new FBXLoader(manager);
   loader.setResourcePath('/assets/models/kiri86/');
   return new Promise((resolve, reject) => {
     loader.load(
@@ -86,12 +93,18 @@ export function assembleKiriCar(source: THREE.Object3D): CarRig {
   const frontRight = mountAtCenter(frontRightNode, root);
   const steering = mountAtCenter(steeringNode, root);
   const marker = new THREE.Mesh(
-    new THREE.BoxGeometry(0.04, 0.05, 0.02),
-    new THREE.MeshStandardMaterial({ color: ACCENT, roughness: 0.45 }),
+    new THREE.BoxGeometry(0.04, MARKER_HEIGHT, 0.03),
+    new THREE.MeshBasicMaterial({ color: ACCENT }),
   );
   marker.name = 'steering-marker';
-  marker.position.set(0, steerSize.y / 2, 0);
+  marker.position.set(0, steerSize.y / 2, -0.03);
   steering.pivot.add(marker);
+
+  const cabinLight = new THREE.PointLight(0xfff1dc, 0, 1.8, 2);
+  cabinLight.name = 'cabin-light';
+  cabinLight.position.set(0.2, 1.22, 1.25);
+  cabinLight.castShadow = false;
+  root.add(cabinLight);
 
   markPlayerOnly(root);
   return {
@@ -107,7 +120,14 @@ export function assembleKiriCar(source: THREE.Object3D): CarRig {
     wheelRadius: align.wheelRadius,
     steerAxis: spin.axis,
     steerSign: spin.sign,
+    cabinLight,
   };
+}
+
+/** Allume l'appoint seulement en vue habitacle. */
+export function setCabinLight(rig: CarRig, enabled: boolean): void {
+  if (!rig.cabinLight) return;
+  rig.cabinLight.intensity = enabled ? CABIN_LIGHT_INTENSITY : 0;
 }
 
 function applyAlign(target: THREE.Object3D, align: WheelAlign): void {
@@ -137,6 +157,12 @@ function tuneSurfaces(root: THREE.Object3D): void {
       }
     } else if (child.name === 'kiri86_Interior') {
       for (const material of cloneMaterials(child)) material.side = THREE.DoubleSide;
+    } else if (child.name === STEERING) {
+      for (const material of cloneMaterials(child)) {
+        if (material instanceof THREE.MeshPhongMaterial || material instanceof THREE.MeshStandardMaterial) {
+          material.emissive.set(0x3a342c);
+        }
+      }
     }
   });
 }

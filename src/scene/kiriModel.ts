@@ -164,3 +164,58 @@ export function steeringSpin(size: Vec3): { axis: SpinAxis; sign: number } {
   }
   return { axis, sign: 1 };
 }
+
+/** Textures présentes à côté du FBX. Le chargeur demande parfois une autre extension. */
+export const KIRI_TEXTURE_FILES = [
+  'Carbadges_misc_U_dif.png',
+  'Generic_bodymat_dif.jpg',
+  'Numberplates_Misk_U_Dif.png',
+  'Numberplates_Misk_U_Height.png',
+  'RB1c_Tire_1k_Dif.jpg',
+  'RB1c_Tire_1k_Height.jpg',
+  'UCB_BOTTOM_GT_Dif.png',
+  'UCB_BOTTOM_GT_NRM.png',
+  'UCB_BOTTOM_GT_Spec.png',
+  'UCB_Lights_and_Glass_Dif.jpg',
+] as const;
+
+/** Pixel transparent : une texture absente ne part pas sur le réseau. */
+export const MISSING_TEXTURE_URL =
+  'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+const IMAGE_EXTENSIONS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp']);
+
+function fileName(url: string): string {
+  const clean = url.split(/[?#]/)[0] ?? url;
+  const slash = Math.max(clean.lastIndexOf('/'), clean.lastIndexOf('\\'));
+  return clean.slice(slash + 1);
+}
+
+function stemOf(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return (dot <= 0 ? name : name.slice(0, dot)).toLowerCase();
+}
+
+function extensionOf(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot <= 0 ? '' : name.slice(dot + 1).toLowerCase();
+}
+
+/**
+ * Même nom de base, extension du fichier présent.
+ * Une image sans correspondance devient un pixel vide, pour éviter une 404.
+ * Les autres URL (le FBX, par exemple) restent inchangées.
+ */
+export function redirectTextureUrl(url: string, available: readonly string[]): string {
+  if (url.startsWith('data:')) return url;
+  const file = fileName(url);
+  if (available.includes(file)) return url;
+  const stem = stemOf(file);
+  const match = available.find((name) => stemOf(name) === stem);
+  if (match) {
+    const index = url.lastIndexOf(file);
+    return index < 0 ? url : url.slice(0, index) + match + url.slice(index + file.length);
+  }
+  if (IMAGE_EXTENSIONS.has(extensionOf(file))) return MISSING_TEXTURE_URL;
+  return url;
+}
