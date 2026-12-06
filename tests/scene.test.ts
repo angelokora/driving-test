@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { COCKPIT_WHEEL_RADIUS } from '../src/cameras/cockpitCamera';
-import { createCar, createCarGeometries, createCarMaterials, updateCar } from '../src/scene/car';
+import { TOP_BODY_OPACITY, TOP_WHEEL_COLOR, createCar, createCarGeometries, createCarMaterials, setTopWheelCue, updateCar } from '../src/scene/car';
 import { createTrackObject } from '../src/scene/trackMesh';
 import { TRACK } from '../src/sim/track';
 
@@ -20,6 +20,38 @@ describe('scène', () => {
     expect(meshes.length).toBeLessThan(100);
     expect(meshes.filter((mesh) => mesh.geometry === geometries.wheel)).toHaveLength(12);
     expect(meshes.filter((mesh) => mesh.geometry === geometries.body)).toHaveLength(3);
+  });
+
+  it('en vue de dessus, montre les roues sans anneau et fait suivre l’angle aux flèches', () => {
+    const shared = createCarMaterials();
+    const car = createCar(createCarGeometries(), shared);
+    const other = createCar(createCarGeometries(), shared);
+    const arrow = car.frontHighlights[0];
+    expect(arrow?.parent).toBe(car.frontLeft);
+    expect(arrow?.visible).toBe(false);
+    const rings: number[] = [];
+    car.root.traverse((object) => {
+      if (object instanceof THREE.Mesh && object.geometry instanceof THREE.TorusGeometry) {
+        rings.push(object.geometry.parameters.radius);
+      }
+    });
+    expect(rings.every((radius) => radius < 0.3)).toBe(true);
+    const body = car.bodyMaterials[0];
+    const wheel = car.frontWheelMaterials[0];
+    if (!body || !wheel || !arrow) throw new Error('repère manquant');
+    setTopWheelCue(car, true);
+    expect(body.opacity).toBe(TOP_BODY_OPACITY);
+    expect(body.depthWrite).toBe(false);
+    expect(wheel.color.getHex()).toBe(TOP_WHEEL_COLOR);
+    expect(arrow.visible).toBe(true);
+    expect(other.bodyMaterials[0]?.opacity).toBe(1);
+    updateCar(car, { x: 0, z: 0, heading: 0 }, 0, 0.2, 0);
+    expect(car.frontLeft.rotation.y).toBeCloseTo(-0.2);
+    expect(arrow.parent).toBe(car.frontLeft);
+    setTopWheelCue(car, false);
+    expect(body.opacity).toBe(1);
+    expect(body.depthWrite).toBe(true);
+    expect(arrow.visible).toBe(false);
   });
 
   it('tourne les roues avant vers la droite et le volant dans le sens horaire', () => {

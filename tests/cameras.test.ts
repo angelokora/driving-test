@@ -9,6 +9,7 @@ import {
   placeCockpit,
 } from '../src/cameras/cockpitCamera';
 import { clampTopHeight, placeTop } from '../src/cameras/topCamera';
+import { createCameraManager } from '../src/cameras/cameraManager';
 import { nextView } from '../src/cameras/views';
 import type { VehiclePose } from '../src/sim/vehicle';
 
@@ -52,6 +53,16 @@ describe('vues', () => {
     placeTop(camera, pose(1), 25, 'north');
     expect(camera.up.x).toBe(0);
     expect(camera.up.z).toBe(1);
+  });
+
+  it('le gestionnaire retient la vue active', () => {
+    const camera = new THREE.PerspectiveCamera();
+    const manager = createCameraManager(camera);
+    expect(manager.view).toBe('chase');
+    manager.update(pose(), 0.016, 'top', 'north');
+    expect(manager.view).toBe('top');
+    manager.update(pose(), 0.016, 'cockpit', 'north');
+    expect(manager.view).toBe('cockpit');
   });
 
   it('le zoom de la vue dessus reste entre 10 et 60 m', () => {

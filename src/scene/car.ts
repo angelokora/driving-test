@@ -46,8 +46,14 @@ export interface CarRig {
   frontRight: THREE.Group;
   spinners: THREE.Group[];
   steeringWheel: THREE.Group;
+  /** Flèches au sol devant les roues avant. Enfants des pivots, donc tournées de `-roadWheelAngle`. */
   frontHighlights: THREE.Object3D[];
+  bodyMaterials: THREE.MeshStandardMaterial[];
+  frontWheelMaterials: THREE.MeshStandardMaterial[];
 }
+
+export const TOP_BODY_OPACITY = 0.35;
+export const TOP_WHEEL_COLOR = 0xffb020;
 
 export function createCarGeometries(): CarGeometries {
   return {
@@ -145,7 +151,9 @@ export function createCar(geometries: CarGeometries, materials: CarMaterials): C
     frontRight: frontRight.pivot,
     spinners: [rearLeft.spinner, rearRight.spinner, frontLeft.spinner, frontRight.spinner],
     steeringWheel,
-    frontHighlights: [highlightFrontWheel(frontLeft.pivot), highlightFrontWheel(frontRight.pivot)],
+    frontHighlights: [frontWheelArrow(frontLeft.pivot), frontWheelArrow(frontRight.pivot)],
+    bodyMaterials: [body, cabin, bumper].flatMap((mesh) => ownStandardMaterials(mesh)),
+    frontWheelMaterials: [frontLeft.pivot, frontRight.pivot].flatMap((pivot) => ownStandardMaterials(pivot)),
   };
 }
 
@@ -257,12 +265,20 @@ export function assembleModelCar(source: THREE.Object3D, fit: CarFit, interior: 
     frontRight: frontRight.pivot,
     spinners: [rearLeft.spinner, rearRight.spinner, frontLeft.spinner, frontRight.spinner],
     steeringWheel,
-    frontHighlights: [highlightFrontWheel(frontLeft.pivot), highlightFrontWheel(frontRight.pivot)],
+    frontHighlights: [frontWheelArrow(frontLeft.pivot), frontWheelArrow(frontRight.pivot)],
+    bodyMaterials: ownStandardMaterials(chassis),
+    frontWheelMaterials: [frontLeft.pivot, frontRight.pivot].flatMap((pivot) => ownStandardMaterials(pivot)),
   };
 }
 
-const highlightGeometry = new THREE.TorusGeometry(0.46, 0.03, 8, 20);
-const highlightMaterial = new THREE.MeshBasicMaterial({ color: 0xffb020 });
+const arrowShape = new THREE.Shape();
+arrowShape.moveTo(0, 0.4);
+arrowShape.lineTo(-0.11, -0.4);
+arrowShape.lineTo(0.11, -0.4);
+arrowShape.closePath();
+const arrowGeometry = new THREE.ShapeGeometry(arrowShape);
+arrowGeometry.rotateX(-Math.PI / 2);
+const arrowMaterial = new THREE.MeshBasicMaterial({ color: TOP_WHEEL_COLOR, depthWrite: false });
 
 /** La caisse Kenney affleure la caméra : on écarte les fragments trop proches. */
 function hideBodyAgainstTheCamera(material: THREE.Material): void {
@@ -276,11 +292,42 @@ function hideBodyAgainstTheCamera(material: THREE.Material): void {
   material.customProgramCacheKey = () => 'body-near-discard';
 }
 
-function highlightFrontWheel(pivot: THREE.Group): THREE.Mesh {
-  const ring = new THREE.Mesh(highlightGeometry, highlightMaterial);
-  ring.rotation.x = Math.PI / 2;
-  ring.position.y = 0.04;
-  ring.visible = false;
-  pivot.add(ring);
-  return ring;
+function frontWheelArrow(pivot: THREE.Group): THREE.Mesh {
+  const arrow = new THREE.Mesh(arrowGeometry, arrowMaterial);
+  arrow.position.set(0, 0.04 - pivot.position.y, WHEEL_RADIUS + 0.4);
+  arrow.visible = false;
+  pivot.add(arrow);
+  return arrow;
+}
+
+function ownStandardMaterials(root: THREE.Object3D): THREE.MeshStandardMaterial[] {
+  const owned: THREE.MeshStandardMaterial[] = [];
+  root.traverse((child) => {
+    if (!(child instanceof THREE.Mesh)) return;
+    const sources = Array.isArray(child.material) ? child.material : [child.material];
+    const next = sources.map((material) => {
+      const clone = material.clone();
+      if (clone instanceof THREE.MeshStandardMaterial) {
+        clone.userData.baseColor = clone.color.getHex();
+        owned.push(clone);
+      }
+      return clone;
+    });
+    child.material = Array.isArray(child.material) ? next : (next[0] ?? child.material);
+  });
+  return owned;
+}
+
+/** Caisse translucide, roues avant colorées et flèches, seulement quand l’appelant est en vue de dessus. */
+export function setTopWheelCue(rig: CarRig, enabled: boolean): void {
+  for (const material of rig.bodyMaterials) {
+    material.transparent = enabled;
+    material.opacity = enabled ? TOP_BODY_OPACITY : 1;
+    material.depthWrite = !enabled;
+  }
+  for (const material of rig.frontWheelMaterials) {
+    const base = material.userData.baseColor;
+    material.color.setHex(enabled ? TOP_WHEEL_COLOR : typeof base === 'number' ? base : material.color.getHex());
+  }
+  for (const arrow of rig.frontHighlights) arrow.visible = enabled;
 }
