@@ -8,6 +8,7 @@ import {
   isKiriBody,
   isKiriGlass,
   KIRI_TEXTURE_FILES,
+  paintsBodyWhite,
   redirectTextureUrl,
   steeringSpin,
   wheelRadiusOf,
@@ -34,6 +35,7 @@ const STEERING = 'kiri86_Steering_Wheel';
 export function loadKiriModel(maxAnisotropy = 1): Promise<THREE.Group> {
   const manager = new THREE.LoadingManager();
   manager.setURLModifier((url) => redirectTextureUrl(url, KIRI_TEXTURE_FILES));
+  manager.addHandler(/\.(jpg|jpeg|png)$/i, new MarkedTextureLoader(manager));
   const loader = new FBXLoader(manager);
   loader.setResourcePath('/assets/models/kiri86/');
   return new Promise((resolve, reject) => {
@@ -47,6 +49,7 @@ export function loadKiriModel(maxAnisotropy = 1): Promise<THREE.Group> {
           const meshMaterials = Array.isArray(child.material) ? child.material : [child.material];
           for (const material of meshMaterials) {
             tuneTexture(material, anisotropy);
+            whitenBodyPaint(child.name, material);
             materials.push(material);
           }
         });
@@ -198,6 +201,26 @@ function cloneMaterials(mesh: THREE.Mesh): THREE.Material[] {
   const clones = sources.map((material) => material.clone());
   mesh.material = Array.isArray(mesh.material) ? clones : (clones[0] ?? mesh.material);
   return clones;
+}
+
+/** Mémorise le nom demandé : FBXLoader écrase `texture.name` juste après. */
+class MarkedTextureLoader extends THREE.TextureLoader {
+  override load(
+    ...args: Parameters<THREE.TextureLoader['load']>
+  ): ReturnType<THREE.TextureLoader['load']> {
+    const texture = super.load(...args);
+    texture.userData.sourceUrl = args[0];
+    return texture;
+  }
+}
+
+function whitenBodyPaint(meshName: string, material: THREE.Material): void {
+  if (!('color' in material) || !(material.color instanceof THREE.Color)) return;
+  if (!('map' in material) || !(material.map instanceof THREE.Texture)) return;
+  const source = material.map.userData.sourceUrl;
+  const textureName = typeof source === 'string' ? source : material.map.name;
+  if (!paintsBodyWhite(meshName, textureName)) return;
+  material.color.set(0xffffff);
 }
 
 function tuneTexture(material: THREE.Material, anisotropy: number): void {
