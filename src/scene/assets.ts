@@ -2,7 +2,14 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { fitCarModel, SEDAN_MEASURES, type CarFit, type ModelMeasures } from './carModel';
 
-const ROOT = '/assets';
+const ROOT = 'assets';
+
+/** Joint la base Vite (`/` ou `/driving-test/`) et un chemin public, sans double barre. */
+export function assetUrl(path: string, base: string = import.meta.env.BASE_URL): string {
+  const prefix = base.endsWith('/') ? base.slice(0, -1) : base;
+  const suffix = path.startsWith('/') ? path : `/${path}`;
+  return `${prefix}${suffix}`;
+}
 
 export const TARGET_HEIGHT = 1.45;
 export const TARGET_WHEEL_RADIUS = 0.33;
@@ -80,17 +87,17 @@ export async function loadDrivingAssets(maxAnisotropy: number): Promise<DrivingA
   const anisotropy = Math.max(maxAnisotropy, 1);
   const [sedan, suv, van, taxi, hatchback, asphaltColor, asphaltNormal, asphaltRough, grassColor, grassNormal, grassRough] =
     await Promise.all([
-      loadModel(`${ROOT}/models/car-kit/sedan.glb`),
-      loadModel(`${ROOT}/models/car-kit/suv.glb`),
-      loadModel(`${ROOT}/models/car-kit/van.glb`),
-      loadModel(`${ROOT}/models/car-kit/taxi.glb`),
-      loadModel(`${ROOT}/models/car-kit/hatchback-sports.glb`),
-      loadTexture(`${ROOT}/textures/asphalt/asphalt031_Color.jpg`, THREE.SRGBColorSpace, 1, 1, anisotropy),
-      loadTexture(`${ROOT}/textures/asphalt/asphalt031_NormalGL.jpg`, THREE.NoColorSpace, 1, 1, anisotropy),
-      loadTexture(`${ROOT}/textures/asphalt/asphalt031_Roughness.jpg`, THREE.NoColorSpace, 1, 1, anisotropy),
-      loadTexture(`${ROOT}/textures/grass/grass004_Color.jpg`, THREE.SRGBColorSpace, 100, 100, anisotropy),
-      loadTexture(`${ROOT}/textures/grass/grass004_NormalGL.jpg`, THREE.NoColorSpace, 100, 100, anisotropy),
-      loadTexture(`${ROOT}/textures/grass/grass004_Roughness.jpg`, THREE.NoColorSpace, 100, 100, anisotropy),
+      loadModel(assetUrl(`${ROOT}/models/car-kit/sedan.glb`)),
+      loadModel(assetUrl(`${ROOT}/models/car-kit/suv.glb`)),
+      loadModel(assetUrl(`${ROOT}/models/car-kit/van.glb`)),
+      loadModel(assetUrl(`${ROOT}/models/car-kit/taxi.glb`)),
+      loadModel(assetUrl(`${ROOT}/models/car-kit/hatchback-sports.glb`)),
+      loadTexture(assetUrl(`${ROOT}/textures/asphalt/asphalt031_Color.jpg`), THREE.SRGBColorSpace, 1, 1, anisotropy),
+      loadTexture(assetUrl(`${ROOT}/textures/asphalt/asphalt031_NormalGL.jpg`), THREE.NoColorSpace, 1, 1, anisotropy),
+      loadTexture(assetUrl(`${ROOT}/textures/asphalt/asphalt031_Roughness.jpg`), THREE.NoColorSpace, 1, 1, anisotropy),
+      loadTexture(assetUrl(`${ROOT}/textures/grass/grass004_Color.jpg`), THREE.SRGBColorSpace, 100, 100, anisotropy),
+      loadTexture(assetUrl(`${ROOT}/textures/grass/grass004_NormalGL.jpg`), THREE.NoColorSpace, 100, 100, anisotropy),
+      loadTexture(assetUrl(`${ROOT}/textures/grass/grass004_Roughness.jpg`), THREE.NoColorSpace, 100, 100, anisotropy),
     ]);
   return {
     sedan,

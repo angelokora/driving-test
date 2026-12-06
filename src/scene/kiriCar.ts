@@ -16,6 +16,7 @@ import {
   type WheelAlign,
 } from './kiriModel';
 import { markPlayerOnly } from './playerLayer';
+import { assetUrl } from './assets';
 
 export const GLASS_OPACITY = 0.25;
 /** Appoint chaud, assez fort pour lire le volant sans éclairer la route. */
@@ -37,10 +38,11 @@ export function loadKiriModel(maxAnisotropy = 1): Promise<THREE.Group> {
   manager.setURLModifier((url) => redirectTextureUrl(url, KIRI_TEXTURE_FILES));
   manager.addHandler(/\.(jpg|jpeg|png)$/i, new MarkedTextureLoader(manager));
   const loader = new FBXLoader(manager);
-  loader.setResourcePath('/assets/models/kiri86/');
+  const modelUrl = assetUrl('assets/models/kiri86/kiri86.fbx');
+  loader.setResourcePath(assetUrl('assets/models/kiri86/'));
   return new Promise((resolve, reject) => {
     loader.load(
-      '/assets/models/kiri86/kiri86.fbx',
+      modelUrl,
       (group) => {
         const anisotropy = Math.max(maxAnisotropy, 1);
         const materials: THREE.Material[] = [];
