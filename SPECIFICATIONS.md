@@ -34,7 +34,7 @@ Le dossier `src/sim/` ne dépend pas de Three.js. Il est entièrement testé ave
 | Répétition en maintenant la touche | 1 pas toutes les 150 ms | oui |
 | Démultiplication `steeringRatio` | 15 (1 tour de volant = 24° aux roues) | oui (12 à 18) |
 | Dérive `biasTurns` | -0,12 tour (la voiture tire à gauche) | oui (-0,3 à 0,3) |
-| Retour au centre | désactivé | oui (vitesse de retour en tours/s) |
+| Retour au centre | désactivé | oui (vitesse de retour de 0 à 5 tours/s, défaut 1) |
 
 Angle des roues avant :
 
@@ -84,7 +84,7 @@ Marche arrière : à l'arrêt complet, si ↓ est maintenue plus de 300 ms, la v
 - Dérive négative et volant à 0 : la voiture tourne à gauche ; volant à `-biasTurns` : ligne droite.
 - À vitesse nulle, tourner le volant ne change pas le cap.
 - La butée est respectée.
-- Rayon de braquage à la butée cohérent avec `wheelbase / tan(angle max)` (environ 4,3 m avec les valeurs par défaut).
+- Rayon de braquage à la butée cohérent avec `wheelbase / tan(angle max)` : environ 3,44 m au milieu de l'essieu arrière avec les valeurs par défaut (butée 1,5 tour, démultiplication 15, soit 36° aux roues).
 
 ## 3. Circuit (`src/sim/track.ts` + `src/scene/trackMesh.ts`)
 
@@ -116,7 +116,7 @@ La touche V passe à la vue suivante. Un menu à l'écran permet aussi de choisi
 ### 5.1 Volant à l'écran (HUD)
 
 - Grand volant 2D (SVG) en bas de l'écran, qui tourne de `wheelTurns × 360°`, avec un **repère à midi**.
-- Texte : « Volant : 0,5 tour à droite », « droit » à 0. Format français (virgule décimale).
+- Texte : « Volant : 0,5 tour à droite », « droit » à 0. Format français : virgule décimale, jusqu'à deux décimales sans zéro inutile (« 0,25 tour », « 0,5 tour », « 1,5 tour »), pour que les quarts de tour du moniteur s'affichent tels quels.
 - Sous le texte : « Roues : 12° à droite ».
 - Indication visuelle de la butée.
 - Option : afficher la dérive (« cette voiture tire à gauche »), masquée par défaut pendant l'exercice « vrai tout droit ».
@@ -153,6 +153,8 @@ Les réglages sont gardés dans `localStorage` (lecture et écriture dans un `tr
 | V, 1, 2, 3 | Changer de vue |
 | Espace | Pause |
 | R | Replacer la voiture au départ |
+
+Quand la fenêtre perd le focus (changement d'application, d'onglet), toutes les touches sont considérées comme relâchées.
 
 ### 5.6 Design
 
