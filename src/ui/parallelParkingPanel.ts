@@ -1,14 +1,15 @@
-import type { ParallelParking } from '../exercises/parallelParking';
+import { createParallelParking, type ParallelParking } from '../exercises/parallelParking';
+import type { BayId } from '../sim/track';
 import type { InstructionBanner } from './instructionBanner';
 import './exercise.css';
 
 export const PARKING_INTRO =
-  'Garez la voiture en marche arrière dans la place, entre les deux voitures. Les quatre coins doivent être dedans, à moins de 5° du trottoir, à l’arrêt, sans contact.';
+  'Choisissez une place : Facile (environ 8,5 m), Normale (environ 7 m) ou Difficile (environ 6,2 m). Garez-vous en marche arrière, à moins de 5° du trottoir, à l’arrêt, sans contact.';
 
 const PLAY_TEXT = 'Reculez dans la place. Un contact arrête la voiture.';
 
 export interface ParallelParkingPanel {
-  open(exercise: ParallelParking): void;
+  open(): void;
   dismiss(): void;
   close(): void;
   sync(): void;
@@ -37,24 +38,30 @@ export function createParallelParkingPanel(
 
   const actions = document.createElement('div');
   actions.className = 'exercise-panel__actions';
-  const startButton = actionButton('Commencer');
+  const bayButtons = (['facile', 'normale', 'difficile'] as const).map((id) => {
+    const button = actionButton(id === 'facile' ? 'Facile' : id === 'normale' ? 'Normale' : 'Difficile');
+    button.addEventListener('click', () => begin(id));
+    return button;
+  });
   const continueButton = actionButton('Continuer');
   const restartButton = actionButton('Recommencer');
   const backButton = actionButton('Retour');
-  actions.append(startButton, continueButton, restartButton, backButton);
+  actions.append(...bayButtons, continueButton, restartButton, backButton);
   panel.append(guideLabel, actions);
   parent.append(panel);
 
   let exercise: ParallelParking | null = null;
+  let bay: BayId = 'normale';
   let mode: 'intro' | 'play' | 'result' = 'intro';
 
-  startButton.addEventListener('click', () => begin());
-  restartButton.addEventListener('click', () => begin());
+  restartButton.addEventListener('click', () => begin(bay));
   continueButton.addEventListener('click', () => exercise?.continue());
   backButton.addEventListener('click', () => close());
 
-  function begin(): void {
-    if (!exercise) return;
+  function begin(next: BayId): void {
+    bay = next;
+    exercise?.stop();
+    exercise = createParallelParking(next);
     exercise.start({ wheelTurns: 0, maxTurns: 1.5 });
     mode = 'play';
     render();
@@ -62,7 +69,7 @@ export function createParallelParkingPanel(
 
   function render(): void {
     const snap = exercise?.snapshot();
-    startButton.hidden = mode !== 'intro';
+    for (const button of bayButtons) button.hidden = mode !== 'intro';
     continueButton.hidden = mode !== 'play' || snap?.blocked !== true;
     restartButton.hidden = mode === 'intro';
     if (mode === 'intro') {
@@ -84,9 +91,9 @@ export function createParallelParkingPanel(
     }
   }
 
-  function open(next: ParallelParking): void {
+  function open(): void {
     exercise?.stop();
-    exercise = next;
+    exercise = null;
     mode = 'intro';
     panel.hidden = false;
     render();

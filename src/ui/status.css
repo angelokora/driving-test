@@ -15,7 +15,10 @@
 }
 
 .off-track {
-  top: calc(var(--space-4) + 40px + var(--space-3));
+  position: relative;
+  top: auto;
+  left: auto;
+  transform: none;
   color: var(--color-danger);
 }
 

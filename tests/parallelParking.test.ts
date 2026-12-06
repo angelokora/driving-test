@@ -11,13 +11,12 @@ import { DEFAULTS } from '../src/config/defaults';
 import { TRACK } from '../src/sim/track';
 
 describe('créneau', () => {
-  it('laisse environ 7 m entre les deux voitures garées', () => {
-    const course = parkingCourse();
-    expect(TRACK.parking.gap).toBe(7);
-    expect(TRACK.parking.frontAlong - TRACK.parking.rearAlong - DEFAULTS.vehicle.length).toBeCloseTo(7);
+  it('propose les trois places, la normale faisant 7 m', () => {
+    expect(TRACK.bays.map((bay) => bay.length)).toEqual([8.5, 7, 6.2]);
+    const course = parkingCourse(TRACK, 'normale');
     expect(course.spot.halfLength * 2).toBeCloseTo(7);
-    expect(course.parked).toHaveLength(2);
-    expect(course.parked[0] && course.parked[1] && true).toBe(true);
+    expect(course.parked.length).toBeGreaterThanOrEqual(2);
+    expect(parkingCourse(TRACK, 'difficile').spot.halfLength * 2).toBeCloseTo(6.2);
   });
 
   it('réussit quand la voiture est dans la place, alignée, arrêtée, sans contact', () => {

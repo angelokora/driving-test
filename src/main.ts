@@ -13,7 +13,6 @@ import { createTrackObject, type RoadTextures } from './scene/trackMesh';
 import { createTrajectory } from './scene/trajectory';
 import { createWorld, type World } from './scene/world';
 import { createFindStraight, longStraight, straightSpeedMps, STRAIGHT_SPEED_KMH } from './exercises/findStraight';
-import { createParallelParking } from './exercises/parallelParking';
 import { createInstructorDrill } from './exercises/instructorDrill';
 import { createLoop, stepLoop } from './sim/loop';
 import { applySteeringIntent, setWheelTurns, stepAutoCenter, type SteeringState } from './sim/steering';
@@ -57,9 +56,9 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
   try {
     const assets = await loadDrivingAssets(renderer.capabilities.getMaxAnisotropy());
     player = assembleModelCar(assets.sedan, assets.sedanFit, true);
-    parked = assets.parked.flatMap((entry, index) => {
-      const pose = TRACK.parked[index];
-      if (!pose) return [];
+    parked = TRACK.parked.flatMap((pose, index) => {
+      const entry = assets.parked[index % assets.parked.length];
+      if (!entry) return [];
       const car = assembleModelCar(entry.model, entry.fit, false);
       updateCar(car, pose, 0, 0, 0);
       return [car.root];
@@ -97,7 +96,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
   const pointer = attachPointerSteering(hud.wheelElement, (delta) => {
     pointerTurns += delta;
   });
-  const offTrack = createOffTrackIndicator(document.body);
+  const offTrack = createOffTrackIndicator(dock.element);
   let exerciseMenu: ExerciseMenu;
   const instruction = createInstructionBanner(dock.element);
   const exercisePanel = createExercisePanel(
@@ -158,13 +157,14 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     exercisePanel.dismiss();
     exerciseBias = null;
     straightPanel.dismiss();
-    parkingPanel.open(createParallelParking());
+    parkingPanel.open();
   });
   createHelpOverlay(document.body, browserStorage());
   createSettingsPanel(settingsStore, {
     onResetVehicle: () => {
       vehicle = spawn();
       travel = 0;
+      steering = setWheelTurns(0, toSteeringParams(settingsStore.get()));
       tracks.clear();
     },
     onClearTracks: () => tracks.clear(),
@@ -184,6 +184,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     if (input.reset && !straightPanel.exercise()?.isCruising()) {
       vehicle = spawn();
       travel = 0;
+      steering = setWheelTurns(0, toSteeringParams(settingsStore.get()));
       tracks.clear();
     }
     if (input.view) {

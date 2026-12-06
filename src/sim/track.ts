@@ -1,9 +1,10 @@
 import { DEFAULTS } from '../config/defaults';
+import { pointInObb, type Obb } from './obb';
 
 /**
  * Circuit en boucle, décrit par des données. Pas de Three.js, pas de DOM.
- * Deux droites d'environ 60 m, un virage large (rayon 18 m) et un virage serré
- * (rayon 6 m, proche du rayon de braquage). Positif = droite.
+ * Parking de départ, longue droite, virage large, rue de créneau, chicane,
+ * épingle et virage à angle droit. Positif = droite.
  */
 
 export interface Pose {
@@ -29,29 +30,28 @@ export interface ParkedCar {
   heading: number;
 }
 
-export interface ParkingMark {
-  /** Distance du milieu de l'essieu arrière de la voiture du fond, le long de la première droite. */
-  rearAlong: number;
-  /** Même mesure pour la voiture de devant. L'intervalle libre fait `gap` mètres. */
-  frontAlong: number;
-  /** Décalage vers la droite de la ligne médiane. */
-  lateral: number;
-  gap: number;
+export type BayId = 'facile' | 'normale' | 'difficile';
+
+export interface ParkingBay {
+  id: BayId;
+  label: string;
+  length: number;
+  /** Centre de la place, cap de la rue. */
+  pose: Pose;
 }
 
 export interface Track {
   width: number;
   segments: TrackSegment[];
+  /** Place libre du parking, nez vers la voie de circulation. */
   start: Pose;
   parked: ParkedCar[];
-  parking: ParkingMark;
+  /** Rectangles roulables en plus de la chaussée : parking, allée, bande de stationnement. */
+  zones: Obb[];
+  bays: ParkingBay[];
 }
 
 const TWO_PI = Math.PI * 2;
-
-function headingOf(dx: number, dz: number): number {
-  return Math.atan2(dx, dz);
-}
 
 function mod2pi(angle: number): number {
   const wrapped = angle % TWO_PI;
@@ -88,76 +88,176 @@ function straightSegment(start: Pose, length: number): TrackSegment {
 }
 
 function arcSegment(start: Pose, radius: number, angle: number): TrackSegment {
-  return { kind: 'arc', length: radius * angle, radius, angle, start };
+  return { kind: 'arc', length: radius * Math.abs(angle), radius, angle, start };
+}
+
+/** `angle` positif = droite. Un angle négatif tourne à gauche, centre à gauche. */
+export function advanceTurn(pose: Pose, radius: number, angle: number): Pose {
+  const magnitude = Math.abs(angle);
+  if (magnitude < 1e-8) return { ...pose };
+  const sign = angle >= 0 ? 1 : -1;
+  const sideX = sign * -Math.cos(pose.heading);
+  const sideZ = sign * Math.sin(pose.heading);
+  const cx = pose.x + radius * sideX;
+  const cz = pose.z + radius * sideZ;
+  const vx = pose.x - cx;
+  const vz = pose.z - cz;
+  const cos = Math.cos(magnitude);
+  const sin = Math.sin(magnitude);
+  return {
+    x: cx + vx * cos - vz * sin * sign,
+    z: cz + vx * sin * sign + vz * cos,
+    heading: pose.heading - angle,
+  };
 }
 
 function poseOnSegment(segment: TrackSegment, distance: number): Pose {
   if (segment.kind === 'straight') return advanceStraight(segment.start, distance);
-  return advanceArc(segment.start, segment.radius, distance / segment.radius);
+  const sign = segment.angle < 0 ? -1 : 1;
+  return advanceTurn(segment.start, segment.radius, sign * (distance / segment.radius));
 }
 
+const RIGHT_ANGLE = Math.PI / 2;
+const CHICANE = Math.PI / 3;
+/** Progression le long de la rue d'une chicane gauche-droite-droite-gauche de rayon 12. */
+const CHICANE_ALONG = 41.569219381653056;
+const STREET_SLOT = 110;
+const STREET_BEFORE = 8;
+
 /**
- * Boucle fermée par les tangentes externes de deux cercles.
- * Le grand cercle (rayon 18) et le petit (rayon 6) sont distants de 60 m.
+ * Rectangle aux coins arrondis. La chicane et l'épingle reviennent sur la même ligne,
+ * donc la boucle se referme sur le départ de la longue droite.
  */
 export function createTrack(): Track {
-  const wideRadius = 18;
-  const tightRadius = 6;
-  const centerDistance = 60;
   const width = 6;
-  const uz = (wideRadius - tightRadius) / centerDistance;
-  const ux = Math.sqrt(1 - uz * uz);
-  const wideCenter = { x: 0, z: 0 };
-  const tightCenter = { x: 0, z: centerDistance };
+  const streetAfter = STREET_SLOT - STREET_BEFORE - CHICANE_ALONG;
+  const steps: Array<{ kind: 'straight'; length: number } | { kind: 'arc'; radius: number; angle: number }> = [
+    { kind: 'straight', length: 84 },
+    { kind: 'arc', radius: 18, angle: RIGHT_ANGLE },
+    { kind: 'straight', length: STREET_BEFORE },
+    { kind: 'arc', radius: 12, angle: -CHICANE },
+    { kind: 'arc', radius: 12, angle: CHICANE },
+    { kind: 'arc', radius: 12, angle: CHICANE },
+    { kind: 'arc', radius: 12, angle: -CHICANE },
+    { kind: 'straight', length: streetAfter },
+    { kind: 'arc', radius: 8, angle: RIGHT_ANGLE },
+    { kind: 'straight', length: 84 },
+    { kind: 'arc', radius: 18, angle: RIGHT_ANGLE },
+    { kind: 'straight', length: 20 },
+    { kind: 'arc', radius: 6, angle: Math.PI },
+    { kind: 'arc', radius: 6, angle: Math.PI },
+    { kind: 'straight', length: STREET_SLOT - 20 },
+    { kind: 'arc', radius: 8, angle: RIGHT_ANGLE },
+  ];
 
-  const wideNear = { x: wideCenter.x + wideRadius * ux, z: wideCenter.z + wideRadius * uz };
-  const tightNear = { x: tightCenter.x + tightRadius * ux, z: tightCenter.z + tightRadius * uz };
-  const wideFar = { x: wideCenter.x - wideRadius * ux, z: wideCenter.z + wideRadius * uz };
-  const tightFar = { x: tightCenter.x - tightRadius * ux, z: tightCenter.z + tightRadius * uz };
+  const segments: TrackSegment[] = [];
+  let cursor: Pose = { x: 0, z: 0, heading: 0 };
+  for (const step of steps) {
+    const segment =
+      step.kind === 'straight' ? straightSegment(cursor, step.length) : arcSegment(cursor, step.radius, step.angle);
+    segments.push(segment);
+    cursor = poseOnSegment(segment, segment.length);
+  }
 
-  const angleOf = (point: { x: number; z: number }, center: { x: number; z: number }) =>
-    Math.atan2(point.z - center.z, point.x - center.x);
-  const tightSweep = mod2pi(angleOf(tightFar, tightCenter) - angleOf(tightNear, tightCenter));
-  const wideSweep = mod2pi(angleOf(wideNear, wideCenter) - angleOf(wideFar, wideCenter));
-
-  const start: Pose = {
-    x: wideNear.x,
-    z: wideNear.z,
-    heading: headingOf(tightNear.x - wideNear.x, tightNear.z - wideNear.z),
-  };
-  const straightLength = Math.hypot(tightNear.x - wideNear.x, tightNear.z - wideNear.z);
-  const firstStraight = straightSegment(start, straightLength);
-  const afterFirst = poseOnSegment(firstStraight, firstStraight.length);
-  const tight = arcSegment(afterFirst, tightRadius, tightSweep);
-  const afterTight = poseOnSegment(tight, tight.length);
-  const secondStraight = straightSegment(afterTight, straightLength);
-  const afterSecond = poseOnSegment(secondStraight, secondStraight.length);
-  const wide = arcSegment(afterSecond, wideRadius, wideSweep);
-
-  const rightX = -Math.cos(start.heading);
-  const rightZ = Math.sin(start.heading);
-  const parking: ParkingMark = {
-    rearAlong: 16,
-    frontAlong: 16 + 7 + DEFAULTS.vehicle.length,
-    lateral: width / 2 + 1.5,
-    gap: 7,
-  };
-  const parked = [parking.rearAlong, parking.frontAlong].map((distance) => {
-    const along = advanceStraight(start, distance);
-    return {
-      x: along.x + rightX * parking.lateral,
-      z: along.z + rightZ * parking.lateral,
-      heading: along.heading,
-    };
-  });
+  const street = segments.find(
+    (segment) => segment.kind === 'straight' && segment.length > 40 && Math.sin(segment.start.heading) < -0.5,
+  );
+  if (!street) throw new Error('rue de créneau introuvable');
+  const lot = layoutLot();
+  const streetLayout = layoutStreet(street);
 
   return {
     width,
-    segments: [firstStraight, tight, secondStraight, wide],
-    start,
-    parked,
-    parking,
+    segments,
+    start: lot.spawn,
+    parked: [...lot.cars, ...streetLayout.cars],
+    zones: [lotZone(), alleyZone(), bandZone(street, width)],
+    bays: streetLayout.bays,
   };
+}
+
+function shift(origin: Pose, along: number, lateral: number): Pose {
+  return {
+    x: origin.x + Math.sin(origin.heading) * along + -Math.cos(origin.heading) * lateral,
+    z: origin.z + Math.cos(origin.heading) * along + Math.sin(origin.heading) * lateral,
+    heading: origin.heading,
+  };
+}
+
+const LOT_CENTER_X = 30;
+const LOT_CENTER_Z = 0;
+const LOT_HALF_X = 12;
+const LOT_HALF_Z = 8;
+const STALL_WIDTH = 2.5;
+const STALL_DEPTH = 5.5;
+const STALL_COUNT = 6;
+
+function lotZone(): Obb {
+  return { x: LOT_CENTER_X, z: LOT_CENTER_Z, heading: 0, halfLength: LOT_HALF_Z, halfWidth: LOT_HALF_X };
+}
+
+function alleyZone(): Obb {
+  const lotWest = LOT_CENTER_X - LOT_HALF_X;
+  return { x: lotWest / 2, z: LOT_CENTER_Z, heading: 0, halfLength: LOT_HALF_Z, halfWidth: lotWest / 2 };
+}
+
+function bandZone(street: TrackSegment, width: number): Obb {
+  const center = shift(street.start, street.length / 2, width / 2 + 1.1);
+  return { x: center.x, z: center.z, heading: street.start.heading, halfLength: street.length / 2, halfWidth: 1.1 };
+}
+
+/** Séparations des places en bataille, le long du bord est du parking. */
+export function stallDividerMarks(): Obb[] {
+  const lotEast = LOT_CENTER_X + LOT_HALF_X;
+  const centerX = lotEast - STALL_DEPTH / 2;
+  const firstZ = LOT_CENTER_Z - (STALL_COUNT * STALL_WIDTH) / 2;
+  return Array.from({ length: STALL_COUNT + 1 }, (_, index) => ({
+    x: centerX,
+    z: firstZ + index * STALL_WIDTH,
+    heading: Math.PI / 2,
+    halfLength: STALL_DEPTH / 2,
+    halfWidth: 0.06,
+  }));
+}
+
+function layoutLot(): { spawn: Pose; cars: ParkedCar[] } {
+  const rearOverhang = (DEFAULTS.vehicle.length - DEFAULTS.vehicle.wheelbase) / 2;
+  const lotEast = LOT_CENTER_X + LOT_HALF_X;
+  const rearX = lotEast - 0.25 - rearOverhang;
+  const firstZ = LOT_CENTER_Z - (STALL_COUNT * STALL_WIDTH) / 2 + STALL_WIDTH / 2;
+  const occupied = new Set([0, 2, 4]);
+  const cars: ParkedCar[] = [];
+  let spawn: Pose = { x: rearX, z: firstZ, heading: -Math.PI / 2 };
+  for (let index = 0; index < STALL_COUNT; index += 1) {
+    const pose = { x: rearX, z: firstZ + index * STALL_WIDTH, heading: -Math.PI / 2 };
+    if (occupied.has(index)) cars.push(pose);
+    if (index === 1) spawn = pose;
+  }
+  return { spawn, cars };
+}
+
+function layoutStreet(street: TrackSegment): { bays: ParkingBay[]; cars: ParkedCar[] } {
+  const specs: Array<{ id: BayId; label: string; length: number }> = [
+    { id: 'facile', label: 'Facile', length: 8.5 },
+    { id: 'normale', label: 'Normale', length: 7 },
+    { id: 'difficile', label: 'Difficile', length: 6.2 },
+  ];
+  const car = DEFAULTS.vehicle.length;
+  const lateral = 4.1;
+  let cursor = 6;
+  const bays: ParkingBay[] = [];
+  const cars: ParkedCar[] = [];
+  const placeCar = () => {
+    cars.push(shift(street.start, cursor + car / 2 - DEFAULTS.vehicle.wheelbase / 2, lateral));
+    cursor += car;
+  };
+  placeCar();
+  for (const spec of specs) {
+    bays.push({ ...spec, pose: shift(street.start, cursor + spec.length / 2, lateral) });
+    cursor += spec.length;
+    placeCar();
+  }
+  return { bays, cars };
 }
 
 export const TRACK = createTrack();
@@ -199,14 +299,15 @@ function distanceToSegment(px: number, pz: number, ax: number, az: number, bx: n
 
 function distanceToArc(px: number, pz: number, segment: TrackSegment): number {
   const end = poseOnSegment(segment, segment.length);
+  const sign = segment.angle >= 0 ? 1 : -1;
   const rightX = -Math.cos(segment.start.heading);
   const rightZ = Math.sin(segment.start.heading);
-  const cx = segment.start.x + segment.radius * rightX;
-  const cz = segment.start.z + segment.radius * rightZ;
+  const cx = segment.start.x + segment.radius * rightX * sign;
+  const cz = segment.start.z + segment.radius * rightZ * sign;
   const startAngle = Math.atan2(segment.start.z - cz, segment.start.x - cx);
   const pointAngle = Math.atan2(pz - cz, px - cx);
-  const along = mod2pi(pointAngle - startAngle);
-  if (along <= segment.angle + 1e-6) {
+  const along = sign > 0 ? mod2pi(pointAngle - startAngle) : mod2pi(startAngle - pointAngle);
+  if (along <= Math.abs(segment.angle) + 1e-6) {
     return Math.abs(Math.hypot(px - cx, pz - cz) - segment.radius);
   }
   return Math.min(
@@ -229,5 +330,6 @@ export function distanceToCenterline(x: number, z: number, track: Track = TRACK)
 }
 
 export function isOnTrack(x: number, z: number, track: Track = TRACK): boolean {
-  return distanceToCenterline(x, z, track) <= track.width / 2 + 1e-6;
+  if (distanceToCenterline(x, z, track) <= track.width / 2 + 1e-6) return true;
+  return track.zones.some((zone) => pointInObb({ x, z }, zone));
 }
