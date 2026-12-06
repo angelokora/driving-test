@@ -113,6 +113,12 @@ describe('réglages', () => {
     expect(views.display.topViewOrientation).toBe('north');
     expect(views.display.highlightFrontWheels).toBe(false);
     expect(mergeSettings({}).display.rearMirror).toBe(false);
+    expect(DEFAULTS.display.showTireTracks).toBe(false);
+    expect(mergeSettings({}).display.showTireTracks).toBe(false);
+    expect(mergeSettings({ display: { showTireTracks: true } }).display.showTireTracks).toBe(true);
+    expect(mergeSettings({ display: { showTireTracks: 'oui' } }).display.showTireTracks).toBe(false);
+    settings.update({ display: { showTireTracks: true } });
+    expect(loadSettings(store).display.showTireTracks).toBe(true);
     expect(mergeSettings({ display: { rearMirror: true } }).display.rearMirror).toBe(true);
     settings.update({ display: { rearMirror: true } });
     expect(loadSettings(store).display.rearMirror).toBe(true);
