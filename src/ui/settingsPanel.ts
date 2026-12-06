@@ -28,6 +28,7 @@ interface SettingsView {
   cameraView: ViewId;
   topViewOrientation: TopOrientation;
   highlightFrontWheels: boolean;
+  showTrajectory: boolean;
 }
 
 function readIntoView(view: SettingsView, settings: Settings): void {
@@ -46,6 +47,7 @@ function readIntoView(view: SettingsView, settings: Settings): void {
   view.cameraView = settings.display.view;
   view.topViewOrientation = settings.display.topViewOrientation;
   view.highlightFrontWheels = settings.display.highlightFrontWheels;
+  view.showTrajectory = settings.display.showTrajectory;
 }
 
 export function createSettingsPanel(store: SettingsStore, actions: SettingsPanelActions): SettingsPanel {
@@ -65,6 +67,7 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
     cameraView: 'chase',
     topViewOrientation: 'car',
     highlightFrontWheels: true,
+    showTrajectory: true,
   };
   readIntoView(view, store.get());
 
@@ -89,6 +92,7 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
         view: view.cameraView,
         topViewOrientation: view.topViewOrientation,
         highlightFrontWheels: view.highlightFrontWheels,
+        showTrajectory: view.showTrajectory,
       },
     });
   };
@@ -128,6 +132,7 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
     .name('Orientation (dessus)')
     .onChange(commit);
   display.add(view, 'highlightFrontWheels').name('Roues avant en évidence').onChange(commit);
+  display.add(view, 'showTrajectory').name('Trajectoire prévue').onChange(commit);
 
   const simulation = gui.addFolder('Simulation');
   simulation.add(view, 'paused').name('Pause').onChange(commit);
