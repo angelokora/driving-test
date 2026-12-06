@@ -17,6 +17,8 @@ export interface SteeringHud {
   /** Zone de glisser prévue pour le volant à la souris (#14). */
   wheelElement: SVGSVGElement;
   update(state: SteeringHudState): void;
+  /** Repère fantôme à la position cible, en tours. `null` le cache. */
+  setGhost(turns: number | null): void;
   destroy(): void;
 }
 
@@ -30,6 +32,8 @@ export function createSteeringHud(parent: HTMLElement): SteeringHud {
   const element = document.createElement('div');
   element.className = 'steering-hud';
 
+  const wheelWrap = document.createElement('div');
+  wheelWrap.className = 'steering-hud__wheel-wrap';
   const wheelElement = svgEl('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' });
   wheelElement.classList.add('steering-hud__wheel');
   wheelElement.append(
@@ -42,6 +46,13 @@ export function createSteeringHud(parent: HTMLElement): SteeringHud {
   const marker = svgEl('rect', { x: '46', y: '6', width: '8', height: '14', rx: '2' });
   marker.classList.add('steering-hud__marker');
   wheelElement.append(marker);
+  const ghost = svgEl('svg', { viewBox: '0 0 100 100', 'aria-hidden': 'true' });
+  ghost.classList.add('steering-hud__ghost');
+  const ghostMarker = svgEl('rect', { x: '46', y: '6', width: '8', height: '14', rx: '2' });
+  ghostMarker.classList.add('steering-hud__ghost-marker');
+  ghost.append(ghostMarker);
+  ghost.style.display = 'none';
+  wheelWrap.append(wheelElement, ghost);
 
   const turns = document.createElement('p');
   turns.className = 'steering-hud__turns';
@@ -51,7 +62,7 @@ export function createSteeringHud(parent: HTMLElement): SteeringHud {
   bias.className = 'steering-hud__bias';
   bias.hidden = true;
 
-  element.append(wheelElement, turns, road, bias);
+  element.append(wheelWrap, turns, road, bias);
   parent.append(element);
 
   return {
@@ -67,6 +78,14 @@ export function createSteeringHud(parent: HTMLElement): SteeringHud {
       const visible = shouldShowBias(state.showBias, state.exerciseHidesBias);
       bias.hidden = !visible;
       if (visible) bias.textContent = formatBias(state.biasTurns);
+    },
+    setGhost(turns) {
+      if (turns === null) {
+        ghost.style.display = 'none';
+        return;
+      }
+      ghost.style.display = '';
+      ghost.style.transform = `rotate(${turns * 360}deg)`;
     },
     destroy() {
       element.remove();

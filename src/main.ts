@@ -11,10 +11,13 @@ import { createTireTracks } from './scene/tireTracks';
 import { createTrackObject, type RoadTextures } from './scene/trackMesh';
 import { createTrajectory } from './scene/trajectory';
 import { createWorld, type World } from './scene/world';
+import { createInstructorDrill } from './exercises/instructorDrill';
 import { createLoop, stepLoop } from './sim/loop';
 import { applySteeringIntent, setWheelTurns, stepAutoCenter, type SteeringState } from './sim/steering';
 import { TRACK, isOnTrack } from './sim/track';
 import { bodyPoint, resetVehicle, stepVehicle, type VehicleState } from './sim/vehicle';
+import { createExerciseMenu, type ExerciseMenu } from './ui/exerciseMenu';
+import { browserSpeech, createExercisePanel } from './ui/exercisePanel';
 import { createOffTrackIndicator, showLoading, showWebGLError } from './ui/offTrack';
 import { createSettingsPanel } from './ui/settingsPanel';
 import { createSteeringHud } from './ui/steeringHud';
@@ -85,6 +88,20 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     pointerTurns += delta;
   });
   const offTrack = createOffTrackIndicator(document.body);
+  const exerciseDock = document.createElement('div');
+  exerciseDock.className = 'exercise-dock';
+  document.body.append(exerciseDock);
+  let exerciseMenu: ExerciseMenu;
+  const exercisePanel = createExercisePanel(
+    exerciseDock,
+    browserSpeech(),
+    (turns) => hud.setGhost(turns),
+    () => exerciseMenu.setActive('free'),
+  );
+  exerciseMenu = createExerciseMenu(exerciseDock, (choice) => {
+    if (choice === 'free') exercisePanel.close();
+    else exercisePanel.open(createInstructorDrill());
+  });
   createSettingsPanel(settingsStore, {
     onResetVehicle: () => {
       vehicle = spawn();
@@ -175,6 +192,11 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
       biasTurns: settings.vehicle.biasTurns,
       showBias: settings.display.showBias,
       exerciseHidesBias: false,
+    });
+
+    exercisePanel.update(frameDt, {
+      wheelTurns: steering.wheelTurns,
+      maxTurns: steeringParams.maxTurns,
     });
 
     menu.setActive(settings.display.view);
