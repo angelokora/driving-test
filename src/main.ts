@@ -106,8 +106,8 @@ renderer.setAnimationLoop((time) => {
     wheelTurns: steering.wheelTurns,
     roadWheelAngle: steering.roadWheelAngle,
     atLimit: steering.atLimit,
-    biasTurns: 0,
-    showBias: false,
+    biasTurns: settings.vehicle.biasTurns,
+    showBias: settings.display.showBias,
     exerciseHidesBias: false,
   });
   renderer.render(scene, camera);

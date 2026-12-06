@@ -1,8 +1,7 @@
 /**
  * Volant en tours. Positif = droite.
  * Pas de Three.js, pas de DOM : la simulation reçoit des intentions.
- * La dérive (`biasTurns`) est un paramètre de la formule ; l'application
- * passe 0 tant que le ticket #5 n'est pas fait.
+ * La dérive (`biasTurns`) s'ajoute à la position du volant pour l'angle des roues.
  */
 
 export interface SteeringParams {
@@ -65,6 +64,11 @@ export function applySteeringIntent(
   if (intent === 'center') return setWheelTurns(0, params);
   const delta = intent === 'steerRight' ? params.stepTurns : -params.stepTurns;
   return setWheelTurns(state.wheelTurns + delta, params);
+}
+
+/** Tirage uniforme dans [min, max]. `rng` renvoie un nombre dans [0, 1). */
+export function randomBias(min: number, max: number, rng: () => number): number {
+  return min + (max - min) * rng();
 }
 
 /** Ramène le volant vers 0 sans le dépasser, si le retour au centre est actif. */

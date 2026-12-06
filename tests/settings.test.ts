@@ -5,6 +5,7 @@ import {
   loadSettings,
   mergeSettings,
   saveSettings,
+  toSteeringParams,
   type KeyValueStore,
 } from '../src/config/settings';
 
@@ -86,5 +87,21 @@ describe('réglages', () => {
     expect(settings.get().steering.stepTurns).toBe(DEFAULTS.steering.stepTurns);
     expect(settings.get().vehicle.maxForwardKmh).toBe(DEFAULTS.vehicle.maxForwardKmh);
     expect(loadSettings(store).simulation.timeScale).toBe(DEFAULTS.simulation.timeScale);
+  });
+
+  it('borne la dérive et la transmet au volant', () => {
+    expect(mergeSettings({ vehicle: { biasTurns: 1 } }).vehicle.biasTurns).toBe(0.3);
+    expect(mergeSettings({ vehicle: { biasTurns: -1 } }).vehicle.biasTurns).toBe(-0.3);
+    expect(mergeSettings({ vehicle: { biasTurns: -0.12 } }).vehicle.biasTurns).toBe(-0.12);
+    expect(mergeSettings({ vehicle: { biasTurns: 'trop' } }).vehicle.biasTurns).toBe(DEFAULTS.vehicle.biasTurns);
+    expect(mergeSettings({}).display.showBias).toBe(false);
+    expect(toSteeringParams(mergeSettings({})).biasTurns).toBe(DEFAULTS.vehicle.biasTurns);
+
+    const store = memory();
+    const settings = createSettingsStore(store);
+    settings.update({ vehicle: { biasTurns: 0.2 }, display: { showBias: true } });
+    const reloaded = loadSettings(store);
+    expect(reloaded.vehicle.biasTurns).toBe(0.2);
+    expect(reloaded.display.showBias).toBe(true);
   });
 });

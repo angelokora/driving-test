@@ -3,6 +3,7 @@ import { DEFAULTS } from '../src/config/defaults';
 import {
   applySteeringIntent,
   createSteering,
+  randomBias,
   roadWheelAngleRadians,
   setWheelTurns,
   stepAutoCenter,
@@ -101,5 +102,13 @@ describe('volant', () => {
       heading -
       (speed / DEFAULTS.vehicle.wheelbase) * Math.tan(steering.roadWheelAngle) * DEFAULTS.simulation.fixedDt;
     expect(next).toBe(heading);
+  });
+
+  it('randomBias est déterministe avec un rng fixé', () => {
+    const values = [0, 0.25, 0.5, 1];
+    let index = 0;
+    const drawn = values.map(() => randomBias(-0.25, 0.25, () => values[index++]!));
+    expect(drawn).toEqual([-0.25, -0.125, 0, 0.25]);
+    expect(randomBias(-0.25, 0.25, () => 0.5)).toBe(0);
   });
 });

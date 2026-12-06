@@ -5,7 +5,7 @@ import type { VehicleSettings } from '../sim/vehicle';
 /**
  * Objet de réglages unique. La lecture du stockage est injectée :
  * ce module ne touche ni au DOM ni à localStorage.
- * La dérive reste à 0 tant que le ticket #5 n'est pas fait.
+ * La dérive est un réglage de la voiture (`vehicle.biasTurns`).
  */
 
 export const STORAGE_KEY = 'driving-test.settings';
@@ -20,6 +20,7 @@ export interface Settings {
     autoCenterTurnsPerSecond: number;
   };
   vehicle: {
+    biasTurns: number;
     maxForwardKmh: number;
     maxReverseKmh: number;
     wheelbase: number;
@@ -33,12 +34,16 @@ export interface Settings {
     timeScale: number;
     fixedDt: number;
   };
+  display: {
+    showBias: boolean;
+  };
 }
 
 export interface SettingsPatch {
   steering?: Partial<Settings['steering']>;
   vehicle?: Partial<Settings['vehicle']>;
   simulation?: Partial<Settings['simulation']>;
+  display?: Partial<Settings['display']>;
 }
 
 export interface KeyValueStore {
@@ -64,6 +69,7 @@ export function defaultSettings(): Settings {
       autoCenterTurnsPerSecond: DEFAULTS.steering.autoCenterTurnsPerSecond,
     },
     vehicle: {
+      biasTurns: DEFAULTS.vehicle.biasTurns,
       maxForwardKmh: DEFAULTS.vehicle.maxForwardKmh,
       maxReverseKmh: DEFAULTS.vehicle.maxReverseKmh,
       wheelbase: DEFAULTS.vehicle.wheelbase,
@@ -76,6 +82,9 @@ export function defaultSettings(): Settings {
       paused: false,
       timeScale: DEFAULTS.simulation.timeScale,
       fixedDt: DEFAULTS.simulation.fixedDt,
+    },
+    display: {
+      showBias: DEFAULTS.display.showBias,
     },
   };
 }
@@ -94,12 +103,20 @@ function booleanOr(value: unknown, fallback: boolean): boolean {
   return typeof value === 'boolean' ? value : fallback;
 }
 
+function numberClamped(value: unknown, min: number, max: number, fallback: number): number {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
+  if (value < min) return min;
+  if (value > max) return max;
+  return value;
+}
+
 export function mergeSettings(raw: unknown): Settings {
   const defaults = defaultSettings();
   const source = isRecord(raw) ? raw : {};
   const steering = isRecord(source.steering) ? source.steering : {};
   const vehicle = isRecord(source.vehicle) ? source.vehicle : {};
   const simulation = isRecord(source.simulation) ? source.simulation : {};
+  const display = isRecord(source.display) ? source.display : {};
   return {
     steering: {
       maxTurns: numberInRange(steering.maxTurns, 1, 2, defaults.steering.maxTurns),
@@ -115,6 +132,7 @@ export function mergeSettings(raw: unknown): Settings {
       ),
     },
     vehicle: {
+      biasTurns: numberClamped(vehicle.biasTurns, -0.3, 0.3, defaults.vehicle.biasTurns),
       maxForwardKmh: numberInRange(vehicle.maxForwardKmh, 10, 50, defaults.vehicle.maxForwardKmh),
       maxReverseKmh: defaults.vehicle.maxReverseKmh,
       wheelbase: defaults.vehicle.wheelbase,
@@ -127,6 +145,9 @@ export function mergeSettings(raw: unknown): Settings {
       paused: booleanOr(simulation.paused, defaults.simulation.paused),
       timeScale: numberInRange(simulation.timeScale, 0.25, 1, defaults.simulation.timeScale),
       fixedDt: defaults.simulation.fixedDt,
+    },
+    display: {
+      showBias: booleanOr(display.showBias, defaults.display.showBias),
     },
   };
 }
@@ -145,8 +166,9 @@ export function saveSettings(storage: KeyValueStore, settings: Settings): void {
   try {
     const payload = {
       steering: settings.steering,
-      vehicle: { maxForwardKmh: settings.vehicle.maxForwardKmh },
+      vehicle: { maxForwardKmh: settings.vehicle.maxForwardKmh, biasTurns: settings.vehicle.biasTurns },
       simulation: { paused: settings.simulation.paused, timeScale: settings.simulation.timeScale },
+      display: { showBias: settings.display.showBias },
     };
     storage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch {
@@ -170,6 +192,7 @@ export function createSettingsStore(storage: KeyValueStore): SettingsStore {
           steering: { ...current.steering, ...patch.steering },
           vehicle: { ...current.vehicle, ...patch.vehicle },
           simulation: { ...current.simulation, ...patch.simulation },
+          display: { ...current.display, ...patch.display },
         }),
       );
     },
@@ -184,7 +207,7 @@ export function createSettingsStore(storage: KeyValueStore): SettingsStore {
 }
 
 export function toSteeringParams(settings: Settings): SteeringParams {
-  return { ...settings.steering, biasTurns: 0 };
+  return { ...settings.steering, biasTurns: settings.vehicle.biasTurns };
 }
 
 export function toVehicleSettings(settings: Settings): VehicleSettings {
