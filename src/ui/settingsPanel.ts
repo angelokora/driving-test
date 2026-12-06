@@ -23,6 +23,7 @@ interface SettingsView {
   paused: boolean;
   timeScale: number;
   showBias: boolean;
+  shadows: boolean;
 }
 
 function readIntoView(view: SettingsView, settings: Settings): void {
@@ -37,6 +38,7 @@ function readIntoView(view: SettingsView, settings: Settings): void {
   view.paused = settings.simulation.paused;
   view.timeScale = settings.simulation.timeScale;
   view.showBias = settings.display.showBias;
+  view.shadows = settings.display.shadows;
 }
 
 export function createSettingsPanel(store: SettingsStore, actions: SettingsPanelActions): SettingsPanel {
@@ -52,6 +54,7 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
     paused: false,
     timeScale: 1,
     showBias: false,
+    shadows: true,
   };
   readIntoView(view, store.get());
 
@@ -70,7 +73,7 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
       },
       vehicle: { maxForwardKmh: view.maxForwardKmh, biasTurns: view.biasTurns },
       simulation: { paused: view.paused, timeScale: view.timeScale },
-      display: { showBias: view.showBias },
+      display: { showBias: view.showBias, shadows: view.shadows },
     });
   };
 
@@ -99,6 +102,7 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
 
   const display = gui.addFolder('Affichage');
   display.add(view, 'showBias').name('Afficher la dérive').onChange(commit);
+  display.add(view, 'shadows').name('Ombres').onChange(commit);
 
   const simulation = gui.addFolder('Simulation');
   simulation.add(view, 'paused').name('Pause').onChange(commit);

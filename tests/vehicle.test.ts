@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { DEFAULTS } from '../src/config/defaults';
 import { roadWheelAngleRadians } from '../src/sim/steering';
 import {
+  bodyPoint,
   createVehicleState,
   integrateBicycle,
+  resetVehicle,
   stepVehicle,
   type VehicleInput,
   type VehicleSettings,
@@ -160,5 +162,12 @@ describe('véhicule', () => {
     const straight = run(createVehicleState(), { ...throttle, roadWheelAngle: corrected }, 3);
     expect(straight.heading).toBeCloseTo(0, 8);
     expect(straight.x).toBeCloseTo(0, 6);
+  });
+
+  it('reprend une pose de départ et place un point du châssis', () => {
+    const reset = resetVehicle({ x: 4, z: -2, heading: Math.PI / 2 });
+    expect(reset).toMatchObject({ x: 4, z: -2, heading: Math.PI / 2, speed: 0, gear: 'forward' });
+    const origin = bodyPoint({ x: 0, z: 0, heading: 0 }, 1, 2.5);
+    expect(origin).toEqual({ x: 1, z: 2.5 });
   });
 });

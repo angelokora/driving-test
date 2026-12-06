@@ -36,6 +36,7 @@ export interface Settings {
   };
   display: {
     showBias: boolean;
+    shadows: boolean;
   };
 }
 
@@ -85,6 +86,7 @@ export function defaultSettings(): Settings {
     },
     display: {
       showBias: DEFAULTS.display.showBias,
+      shadows: DEFAULTS.display.shadows,
     },
   };
 }
@@ -148,6 +150,7 @@ export function mergeSettings(raw: unknown): Settings {
     },
     display: {
       showBias: booleanOr(display.showBias, defaults.display.showBias),
+      shadows: booleanOr(display.shadows, defaults.display.shadows),
     },
   };
 }
@@ -168,7 +171,7 @@ export function saveSettings(storage: KeyValueStore, settings: Settings): void {
       steering: settings.steering,
       vehicle: { maxForwardKmh: settings.vehicle.maxForwardKmh, biasTurns: settings.vehicle.biasTurns },
       simulation: { paused: settings.simulation.paused, timeScale: settings.simulation.timeScale },
-      display: { showBias: settings.display.showBias },
+      display: { showBias: settings.display.showBias, shadows: settings.display.shadows },
     };
     storage.setItem(STORAGE_KEY, JSON.stringify(payload));
   } catch {
