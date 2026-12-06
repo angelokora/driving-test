@@ -1,0 +1,19 @@
+/* lil-gui injecte sa feuille. Ces variables, plus spécifiques, la raccordent aux tokens. */
+.lil-gui.driving-settings {
+  --background-color: var(--color-surface);
+  --text-color: var(--color-text);
+  --title-background-color: var(--color-bg);
+  --title-text-color: var(--color-text);
+  --widget-color: var(--color-bg);
+  --hover-color: var(--color-bg);
+  --focus-color: var(--color-accent);
+  --number-color: var(--color-accent);
+  --string-color: var(--color-text);
+  --font-family: var(--font-stack);
+  --font-size: var(--font-size-sm);
+  --input-font-size: var(--font-size-sm);
+  --padding: var(--space-1);
+  --spacing: var(--space-1);
+  --widget-border-radius: var(--radius-sm);
+  --name-width: 58%;
+}

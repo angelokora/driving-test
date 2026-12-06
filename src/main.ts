@@ -1,16 +1,12 @@
 import * as THREE from 'three';
 import './styles/tokens.css';
-import { DEFAULTS } from './config/defaults';
+import { browserStorage } from './config/browserStorage';
+import { createSettingsStore, toSteeringParams, toVehicleSettings } from './config/settings';
 import { attachKeyboard } from './input/keyboard';
 import { createLoop, stepLoop } from './sim/loop';
-import {
-  applySteeringIntent,
-  createSteering,
-  stepAutoCenter,
-  type SteeringParams,
-  type SteeringState,
-} from './sim/steering';
-import { createVehicleState, resetVehicle, stepVehicle, type VehicleSettings, type VehicleState } from './sim/vehicle';
+import { applySteeringIntent, setWheelTurns, stepAutoCenter, type SteeringState } from './sim/steering';
+import { createVehicleState, resetVehicle, stepVehicle, type VehicleState } from './sim/vehicle';
+import { createSettingsPanel } from './ui/settingsPanel';
 import { createSteeringHud } from './ui/steeringHud';
 
 // Boîte rouge provisoire : elle suit l'état du véhicule en attendant le modèle du ticket #7.
@@ -55,31 +51,17 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-const steeringParams: SteeringParams = {
-  maxTurns: DEFAULTS.steering.maxTurns,
-  stepTurns: DEFAULTS.steering.stepTurns,
-  steeringRatio: DEFAULTS.steering.steeringRatio,
-  autoCenter: DEFAULTS.steering.autoCenter,
-  autoCenterTurnsPerSecond: DEFAULTS.steering.autoCenterTurnsPerSecond,
-  biasTurns: 0,
-};
-
-const vehicleSettings: VehicleSettings = {
-  wheelbase: DEFAULTS.vehicle.wheelbase,
-  maxForwardKmh: DEFAULTS.vehicle.maxForwardKmh,
-  maxReverseKmh: DEFAULTS.vehicle.maxReverseKmh,
-  acceleration: DEFAULTS.vehicle.acceleration,
-  braking: DEFAULTS.vehicle.braking,
-  naturalDeceleration: DEFAULTS.vehicle.naturalDeceleration,
-  reverseHoldMs: DEFAULTS.vehicle.reverseHoldMs,
-};
-
-let steering: SteeringState = createSteering(steeringParams);
+const settingsStore = createSettingsStore(browserStorage());
+let steering: SteeringState = setWheelTurns(0, toSteeringParams(settingsStore.get()));
 let vehicle: VehicleState = createVehicleState();
 let loop = createLoop();
-let paused = false;
-const keyboard = attachKeyboard(window, () => DEFAULTS.steering.repeatMs);
+const keyboard = attachKeyboard(window, () => settingsStore.get().steering.repeatMs);
 const hud = createSteeringHud(document.body);
+createSettingsPanel(settingsStore, {
+  onResetVehicle: () => {
+    vehicle = resetVehicle();
+  },
+});
 
 let last = performance.now();
 renderer.setAnimationLoop((time) => {
@@ -87,23 +69,33 @@ renderer.setAnimationLoop((time) => {
   last = time;
   const input = keyboard.consume(time);
 
+  if (input.pause) {
+    settingsStore.update({ simulation: { paused: !settingsStore.get().simulation.paused } });
+  }
+  if (input.reset) vehicle = resetVehicle();
+
+  const settings = settingsStore.get();
+  const steeringParams = toSteeringParams(settings);
+  steering = setWheelTurns(steering.wheelTurns, steeringParams);
   for (const intent of input.steering) {
     steering = applySteeringIntent(steering, intent, steeringParams);
   }
-  if (input.pause) paused = !paused;
-  if (input.reset) vehicle = resetVehicle();
 
   loop = stepLoop(
     loop,
     frameDt,
-    { fixedDt: DEFAULTS.simulation.fixedDt, timeScale: DEFAULTS.simulation.timeScale, paused },
+    {
+      fixedDt: settings.simulation.fixedDt,
+      timeScale: settings.simulation.timeScale,
+      paused: settings.simulation.paused,
+    },
     (dt) => {
       if (!keyboard.isSteerHeld()) steering = stepAutoCenter(steering, dt, steeringParams);
       vehicle = stepVehicle(
         vehicle,
         { throttle: input.throttle, brake: input.brake, roadWheelAngle: steering.roadWheelAngle },
         dt,
-        vehicleSettings,
+        toVehicleSettings(settings),
       );
     },
   );
