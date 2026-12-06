@@ -6,6 +6,7 @@ import './settingsPanel.css';
 
 export interface SettingsPanelActions {
   onResetVehicle: () => void;
+  onClearTracks: () => void;
 }
 
 export interface SettingsPanel {
@@ -29,6 +30,7 @@ interface SettingsView {
   topViewOrientation: TopOrientation;
   highlightFrontWheels: boolean;
   showTrajectory: boolean;
+  showTireTracks: boolean;
 }
 
 function readIntoView(view: SettingsView, settings: Settings): void {
@@ -48,6 +50,7 @@ function readIntoView(view: SettingsView, settings: Settings): void {
   view.topViewOrientation = settings.display.topViewOrientation;
   view.highlightFrontWheels = settings.display.highlightFrontWheels;
   view.showTrajectory = settings.display.showTrajectory;
+  view.showTireTracks = settings.display.showTireTracks;
 }
 
 export function createSettingsPanel(store: SettingsStore, actions: SettingsPanelActions): SettingsPanel {
@@ -68,6 +71,7 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
     topViewOrientation: 'car',
     highlightFrontWheels: true,
     showTrajectory: true,
+    showTireTracks: true,
   };
   readIntoView(view, store.get());
 
@@ -93,6 +97,7 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
         topViewOrientation: view.topViewOrientation,
         highlightFrontWheels: view.highlightFrontWheels,
         showTrajectory: view.showTrajectory,
+        showTireTracks: view.showTireTracks,
       },
     });
   };
@@ -133,6 +138,8 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
     .onChange(commit);
   display.add(view, 'highlightFrontWheels').name('Roues avant en évidence').onChange(commit);
   display.add(view, 'showTrajectory').name('Trajectoire prévue').onChange(commit);
+  display.add(view, 'showTireTracks').name('Traces de pneus').onChange(commit);
+  display.add({ clear: () => actions.onClearTracks() }, 'clear').name('Effacer les traces');
 
   const simulation = gui.addFolder('Simulation');
   simulation.add(view, 'paused').name('Pause').onChange(commit);

@@ -42,6 +42,7 @@ export interface Settings {
     topViewOrientation: TopOrientation;
     highlightFrontWheels: boolean;
     showTrajectory: boolean;
+    showTireTracks: boolean;
   };
 }
 
@@ -96,6 +97,7 @@ export function defaultSettings(): Settings {
       topViewOrientation: DEFAULTS.display.topViewOrientation,
       highlightFrontWheels: DEFAULTS.display.highlightFrontWheels,
       showTrajectory: DEFAULTS.display.showTrajectory,
+      showTireTracks: DEFAULTS.display.showTireTracks,
     },
   };
 }
@@ -166,6 +168,7 @@ export function mergeSettings(raw: unknown): Settings {
         : defaults.display.topViewOrientation,
       highlightFrontWheels: booleanOr(display.highlightFrontWheels, defaults.display.highlightFrontWheels),
       showTrajectory: booleanOr(display.showTrajectory, defaults.display.showTrajectory),
+      showTireTracks: booleanOr(display.showTireTracks, defaults.display.showTireTracks),
     },
   };
 }
@@ -193,6 +196,7 @@ export function saveSettings(storage: KeyValueStore, settings: Settings): void {
         topViewOrientation: settings.display.topViewOrientation,
         highlightFrontWheels: settings.display.highlightFrontWheels,
         showTrajectory: settings.display.showTrajectory,
+        showTireTracks: settings.display.showTireTracks,
       },
     };
     storage.setItem(STORAGE_KEY, JSON.stringify(payload));

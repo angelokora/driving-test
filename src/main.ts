@@ -6,6 +6,7 @@ import { STORAGE_KEY, createSettingsStore, toSteeringParams, toVehicleSettings }
 import { attachKeyboard } from './input/keyboard';
 import { loadDrivingAssets } from './scene/assets';
 import { assembleModelCar, createCar, createCarGeometries, createCarMaterials, updateCar, WHEEL_LATERAL } from './scene/car';
+import { createTireTracks } from './scene/tireTracks';
 import { createTrackObject, type RoadTextures } from './scene/trackMesh';
 import { createTrajectory } from './scene/trajectory';
 import { createWorld, type World } from './scene/world';
@@ -56,7 +57,8 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
   }
   loading.remove();
   const trajectory = createTrajectory();
-  scene.add(createTrackObject(TRACK, textures), trajectory.object, player.root, ...parked);
+  const tracks = createTireTracks();
+  scene.add(createTrackObject(TRACK, textures), tracks.object, trajectory.object, player.root, ...parked);
 
   const settingsStore = createSettingsStore(browserStorage());
   if (!storedShadowsChoice() && window.matchMedia('(max-width: 699px)').matches) {
@@ -79,7 +81,9 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     onResetVehicle: () => {
       vehicle = spawn();
       travel = 0;
+      tracks.clear();
     },
+    onClearTracks: () => tracks.clear(),
   });
 
   const wheelbase = () => settingsStore.get().vehicle.wheelbase;
@@ -96,6 +100,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     if (input.reset) {
       vehicle = spawn();
       travel = 0;
+      tracks.clear();
     }
     if (input.view) {
       const current = settingsStore.get().display.view;
@@ -132,6 +137,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
 
     updateCar(player, vehicle, steering.wheelTurns, steering.roadWheelAngle, travel);
     trajectory.update(vehicle, steering.roadWheelAngle, settings.display.showTrajectory);
+    tracks.update(vehicle, travel, settings.display.showTireTracks);
     const highlight = settings.display.view === 'top' && settings.display.highlightFrontWheels;
     for (const ring of player.frontHighlights) ring.visible = highlight;
     world.setShadows(settings.display.shadows);
