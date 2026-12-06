@@ -61,7 +61,7 @@ Le signe moins garantit que « roues à droite + marche avant » fait tourner la
 | Grandeur | Défaut |
 |---|---|
 | Empattement `wheelbase` | 2,5 m |
-| Longueur / largeur de caisse | 4,8 m / 1,75 m (longueur imposée par le modèle 3D, voir section 4) |
+| Longueur / largeur de caisse | mesurées sur le modèle 3D de la voiture (environ 4,4 m / 1,7 m, voir section 4) |
 | Vitesse max avant | 30 km/h (réglable 10 à 50) |
 | Vitesse max arrière | 10 km/h |
 | Accélération (↑ maintenue) | 2 m/s² |
@@ -104,8 +104,9 @@ Circuit en boucle, route de 6 m de large (deux voies de 3 m), décrit par des do
 
 ## 4. Rendu 3D (`src/scene/`, `src/cameras/`)
 
-- Voiture : modèle `sedan.glb` du Car Kit de Kenney (CC0, dans `public/assets/models/car-kit/`), qui a **quatre roues séparées** (`wheel-front-left`, etc.). La caisse est mise à l'échelle pour que ses roues tombent exactement sur l'empattement de la simulation (2,5 m) et sur la largeur de 1,75 m ; les roues gardent des proportions rondes (rayon d'environ 0,33 m). Les roues avant pivotent selon `roadWheelAngle`, toutes les roues tournent selon la distance parcourue.
-- Habitacle : le modèle n'a pas d'intérieur. Le tableau de bord et le volant 3D restent construits avec des primitives et placés dans la caisse.
+- Voiture de l'élève : modèle **Kiri 86** de Daniel Zhabotinsky (Sketchfab, licence CC BY 4.0), au format FBX dans `public/assets/models/kiri86/`, chargé avec `FBXLoader`. Il a quatre roues séparées (`kiri86_Wheel_FL`, `_FR`, `_RL`, `_RR`), un volant séparé (`kiri86_Steering_Wheel`) et un intérieur texturé (`kiri86_Interior`). Le modèle est mis à l'échelle de façon **uniforme** pour que son empattement fasse exactement 2,5 m ; la longueur et la largeur de la simulation sont celles mesurées sur le modèle. Les roues avant pivotent selon `roadWheelAngle`, toutes les roues tournent selon la distance parcourue.
+- Habitacle : celui du modèle. Le volant du modèle tourne de `wheelTurns × 360°` autour de l'axe de sa colonne ; un repère `--color-accent` est ajouté à midi. Seul le compteur de vitesse construit par le code est conservé s'il trouve sa place ; les autres éléments de l'habitacle construits par le code sont retirés.
+- Repli : si le modèle ne se charge pas, la berline `sedan.glb` du Car Kit de Kenney (CC0) est utilisée.
 - Voitures garées et décor : autres modèles du Car Kit (`suv`, `van`, `taxi`, `hatchback-sports`).
 - Sol : textures CC0 d'ambientCG dans `public/assets/textures/` (asphalte `Asphalt031`, herbe `Grass004`), répétées en tuiles ; les lignes de marquage restent dessinées par le code par-dessus.
 - Crédits des assets : `public/assets/CREDITS.md`.
