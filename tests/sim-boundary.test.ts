@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import loopSource from '../src/sim/loop.ts?raw';
+import predictSource from '../src/sim/predict.ts?raw';
 import steeringSource from '../src/sim/steering.ts?raw';
 import trackSource from '../src/sim/track.ts?raw';
 import vehicleSource from '../src/sim/vehicle.ts?raw';
 
 const sources: Record<string, string> = {
   'loop.ts': loopSource,
+  'predict.ts': predictSource,
   'steering.ts': steeringSource,
   'track.ts': trackSource,
   'vehicle.ts': vehicleSource,

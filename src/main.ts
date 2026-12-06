@@ -7,6 +7,7 @@ import { attachKeyboard } from './input/keyboard';
 import { loadDrivingAssets } from './scene/assets';
 import { assembleModelCar, createCar, createCarGeometries, createCarMaterials, updateCar, WHEEL_LATERAL } from './scene/car';
 import { createTrackObject, type RoadTextures } from './scene/trackMesh';
+import { createTrajectory } from './scene/trajectory';
 import { createWorld, type World } from './scene/world';
 import { createLoop, stepLoop } from './sim/loop';
 import { applySteeringIntent, setWheelTurns, stepAutoCenter, type SteeringState } from './sim/steering';
@@ -54,7 +55,8 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     console.error('Asset introuvable, repli sur la voiture en primitives.', error);
   }
   loading.remove();
-  scene.add(createTrackObject(TRACK, textures), player.root, ...parked);
+  const trajectory = createTrajectory();
+  scene.add(createTrackObject(TRACK, textures), trajectory.object, player.root, ...parked);
 
   const settingsStore = createSettingsStore(browserStorage());
   if (!storedShadowsChoice() && window.matchMedia('(max-width: 699px)').matches) {
@@ -129,6 +131,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     );
 
     updateCar(player, vehicle, steering.wheelTurns, steering.roadWheelAngle, travel);
+    trajectory.update(vehicle, steering.roadWheelAngle, settings.display.showTrajectory);
     const highlight = settings.display.view === 'top' && settings.display.highlightFrontWheels;
     for (const ring of player.frontHighlights) ring.visible = highlight;
     world.setShadows(settings.display.shadows);
