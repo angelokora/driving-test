@@ -1,0 +1,195 @@
+# Driving Test : spécifications
+
+Simulateur de conduite dans le navigateur (Three.js) pour **comprendre le lien entre les tours de volant, l'angle des roues et la trajectoire de la voiture**. Public : une personne qui prépare le permis de conduire et qui a du mal à se représenter ce que veut dire « un demi-tour de volant » ou pourquoi une voiture ne va pas forcément tout droit volant droit.
+
+Ce n'est pas un jeu de course : vitesses d'auto-école, précision de la direction, lisibilité avant tout.
+
+## 1. Principes pédagogiques
+
+1. **Les flèches tournent le volant, pas la voiture.** La voiture réagit à l'angle des roues avant et à sa vitesse. À l'arrêt, tourner le volant ne fait pas tourner la voiture (mais les roues bougent, et on le voit).
+2. **Le volant se compte en tours**, comme le dit le moniteur : « un quart de tour », « un demi-tour », « deux tours ».
+3. **Le volant reste où on l'a mis** quand on relâche les touches (option de retour au centre désactivée par défaut).
+4. **Volant droit ne veut pas dire voiture droite.** Une dérive réglable simule une voiture qui tire d'un côté : il faut par exemple garder environ 0,1 tour à droite pour rouler droit.
+5. **Tout ce qui est invisible en vrai est rendu visible** : angle des roues, trajectoire prévue, traces des pneus.
+
+## 2. Modèle physique (`src/sim/`)
+
+Le dossier `src/sim/` ne dépend pas de Three.js. Il est entièrement testé avec Vitest.
+
+### 2.1 Unités et repère
+
+- Mètres, secondes, radians en interne. Les degrés et les tours ne servent qu'à l'affichage et aux réglages.
+- Repère Three.js : Y vers le haut, la voiture roule sur le plan XZ.
+- État de la voiture : position `(x, z)` du **milieu de l'essieu arrière**, cap `heading` (radians), vitesse signée `speed` (m/s, négative en marche arrière).
+- Vecteur avant : `forward = (sin(heading), 0, cos(heading))`.
+- Convention de signe pour toute la direction : **positif = droite**.
+
+### 2.2 Volant (`steering.ts`)
+
+| Grandeur | Défaut | Réglable |
+|---|---|---|
+| Position du volant `wheelTurns` | 0 (en tours, positif = droite) | non |
+| Butée | ±1,5 tour | oui (1 à 2) |
+| Pas par appui `stepTurns` | 0,1 tour (36°) | oui (0,05 à 0,5) |
+| Répétition en maintenant la touche | 1 pas toutes les 150 ms | oui |
+| Démultiplication `steeringRatio` | 15 (1 tour de volant = 24° aux roues) | oui (12 à 18) |
+| Dérive `biasTurns` | -0,12 tour (la voiture tire à gauche) | oui (-0,3 à 0,3) |
+| Retour au centre | désactivé | oui (vitesse de retour en tours/s) |
+
+Angle des roues avant :
+
+```
+roadWheelAngle = (wheelTurns + biasTurns) × 360° / steeringRatio
+```
+
+Exprimer la dérive en tours de volant permet de dire simplement : « avec cette voiture, il faut garder 0,12 tour à droite pour aller droit ».
+
+Arrondir `wheelTurns` au pas le plus proche n'est **pas** demandé : la souris et le tactile donnent des valeurs continues.
+
+### 2.3 Véhicule (`vehicle.ts`)
+
+Modèle cinématique dit « bicyclette » (pas de glissement, adapté aux basses vitesses) :
+
+```
+x       += speed × sin(heading) × dt
+z       += speed × cos(heading) × dt
+heading -= (speed / wheelbase) × tan(roadWheelAngle) × dt
+```
+
+Le signe moins garantit que « roues à droite + marche avant » fait tourner la voiture vers sa droite. Un test unitaire le vérifie (voir 2.5).
+
+| Grandeur | Défaut |
+|---|---|
+| Empattement `wheelbase` | 2,5 m |
+| Longueur / largeur de caisse | 4,0 m / 1,75 m |
+| Vitesse max avant | 30 km/h (réglable 10 à 50) |
+| Vitesse max arrière | 10 km/h |
+| Accélération (↑ maintenue) | 2 m/s² |
+| Freinage (↓ maintenue en marche avant) | 5 m/s² |
+| Ralentissement naturel (rien d'appuyé) | 1 m/s² |
+
+Marche arrière : à l'arrêt complet, si ↓ est maintenue plus de 300 ms, la voiture recule. En marche arrière, ↑ freine.
+
+### 2.4 Boucle de simulation
+
+- Pas de temps fixe de 1/60 s, découplé du rendu (accumulateur). Le rendu interpole ou lit le dernier état.
+- Pause (Espace) : la simulation s'arrête, le rendu et les caméras continuent.
+- Ralenti : facteur de temps réglable (0,25 à 1).
+
+### 2.5 Tests minimum de `src/sim/`
+
+- Volant à 0 et dérive à 0 : la voiture avance en ligne droite.
+- Volant à droite et marche avant : la voiture tourne vers sa droite (produit vectoriel `forward_avant × forward_après` dans le bon sens).
+- Volant à droite et marche arrière : l'avant de la voiture part vers la gauche (comportement réel).
+- Dérive négative et volant à 0 : la voiture tourne à gauche ; volant à `-biasTurns` : ligne droite.
+- À vitesse nulle, tourner le volant ne change pas le cap.
+- La butée est respectée.
+- Rayon de braquage à la butée cohérent avec `wheelbase / tan(angle max)` (environ 4,3 m avec les valeurs par défaut).
+
+## 3. Circuit (`src/sim/track.ts` + `src/scene/trackMesh.ts`)
+
+- Circuit court en boucle, de 6 m de large : deux lignes droites d'environ 60 m reliées par des virages de rayons différents (un large, un serré proche de la limite de braquage).
+- Une **longue ligne droite** sert à l'exercice « trouver le vrai tout droit ».
+- Une **zone de stationnement** en bord de ligne droite, avec deux voitures garées, sert au créneau.
+- Le circuit est décrit par des données (liste de segments) dans `track.ts`. Le mesh en découle.
+- Hors piste : herbe, la voiture continue de rouler (pas de mur), un indicateur « hors piste » s'affiche.
+
+## 4. Rendu 3D (`src/scene/`, `src/cameras/`)
+
+- Voiture low-poly construite avec des primitives : caisse, vitres, **quatre roues séparées**. Les roues avant pivotent selon `roadWheelAngle`, toutes les roues tournent selon la distance parcourue.
+- Volant 3D dans l'habitacle, qui tourne exactement de `wheelTurns × 360°`.
+- Une lumière directionnelle et une lumière ambiante. Ombres activables dans les réglages (désactivées par défaut sur mobile).
+- `renderer.setPixelRatio(Math.min(devicePixelRatio, 2))`.
+
+### Vues
+
+| Vue | Touche | Description |
+|---|---|---|
+| Dessus | 1 | Caméra au-dessus de la voiture, qui la suit. Option : orientée vers le nord ou dans le sens de la voiture. Les roues avant sont mises en évidence. |
+| Habitacle | 2 | Place du conducteur (à gauche), regard vers l'avant, tableau de bord et volant 3D visibles. |
+| Arrière | 3 | Troisième personne, derrière la voiture et légèrement au-dessus, avec un suivi lissé. |
+
+La touche V passe à la vue suivante. Un menu à l'écran permet aussi de choisir.
+
+## 5. Interface (`src/ui/`)
+
+### 5.1 Volant à l'écran (HUD)
+
+- Grand volant 2D (SVG) en bas de l'écran, qui tourne de `wheelTurns × 360°`, avec un **repère à midi**.
+- Texte : « Volant : 0,5 tour à droite », « droit » à 0. Format français (virgule décimale).
+- Sous le texte : « Roues : 12° à droite ».
+- Indication visuelle de la butée.
+- Option : afficher la dérive (« cette voiture tire à gauche »), masquée par défaut pendant l'exercice « vrai tout droit ».
+
+### 5.2 Volant à la souris ou au doigt
+
+- Glisser autour du centre du volant HUD le fait tourner. Les angles s'accumulent pour permettre plusieurs tours, dans la limite de la butée.
+- Sur écran tactile, deux boutons « avancer » et « freiner / reculer » remplacent ↑ et ↓.
+
+### 5.3 Aides visuelles
+
+- **Trajectoire prévue** : on intègre le modèle sur les 15 prochains mètres avec l'angle actuel des roues, et on dessine une ligne au sol (devant en marche avant, derrière en marche arrière). Activée par défaut.
+- **Traces de pneus** : traces au sol des quatre roues, avec un nombre de points limité (buffer circulaire). Bouton « effacer les traces ».
+
+### 5.4 Panneau de réglages
+
+Avec `lil-gui`, sur le côté. Groupes :
+
+- Volant : pas, répétition, butée, démultiplication, retour au centre.
+- Voiture : dérive, dérive aléatoire (bouton), vitesse max.
+- Affichage : vue, orientation de la vue de dessus, trajectoire, traces, roues en évidence, ombres.
+- Simulation : pause, ralenti, réinitialiser la position.
+
+Les réglages sont gardés dans `localStorage` (lecture et écriture dans un `try/catch`, avec repli sur les valeurs par défaut).
+
+### 5.5 Contrôles clavier
+
+| Touche | Action |
+|---|---|
+| ← / → | Tourner le volant d'un pas (maintien = répétition) |
+| ↑ | Accélérer (en marche arrière : freiner) |
+| ↓ | Freiner, puis reculer après l'arrêt |
+| C | Remettre le volant droit (position 0) |
+| V, 1, 2, 3 | Changer de vue |
+| Espace | Pause |
+| R | Replacer la voiture au départ |
+
+### 5.6 Design
+
+Version légère du design system : `src/styles/tokens.css` (couleurs, espacements, typographie, rayons) et composants réutilisables dans `src/ui/`. Pas de style isolé dans le code des fonctionnalités.
+
+## 6. Exercices guidés (`src/exercises/`)
+
+Un menu « Exercices » propose : conduite libre (par défaut), consignes du moniteur, trouver le vrai tout droit, créneau. Chaque exercice a un écran de consigne, un déroulé et un écran de résultat.
+
+### 6.1 Consignes du moniteur
+
+- L'appli affiche (et peut lire à voix haute avec `speechSynthesis` si activé) une consigne **relative à la position actuelle** du volant : « un quart de tour à gauche », « un demi-tour à droite », « un tour à gauche », « remettez droit ».
+- Réussite quand le volant atteint la cible à ±0,05 tour et y reste 1 s. Les roues et la trajectoire prévue montrent l'effet.
+- Faisable à l'arrêt. Une série de 10 consignes, avec le score et le temps moyen à la fin.
+
+### 6.2 Trouver le vrai tout droit
+
+- Dérive tirée au hasard entre -0,25 et 0,25 tour, cachée.
+- La voiture est placée au début de la longue ligne droite et roule à vitesse constante (15 km/h, sans ↑).
+- Objectif : rester à moins de 0,5 m de l'axe pendant 5 s.
+- Fin : on révèle la dérive et la position du volant qui allait droit.
+
+### 6.3 Créneau
+
+- Place matérialisée entre deux voitures garées. La voiture démarre en parallèle, devant la place.
+- Réussite : voiture entièrement dans la place, écart d'angle de moins de 5°, aucun contact.
+- Collisions : test de boîtes orientées (OBB) avec les voitures garées et le trottoir.
+- Résultat : nombre de manœuvres, nombre total de tours de volant effectués.
+
+## 7. Hors périmètre (V1)
+
+- Physique réaliste (adhérence, glissement, transferts de masse), boîte de vitesses, embrayage.
+- Autres usagers, feux, panneaux.
+- Volant de jeu physique (Gamepad API) : piste pour une V2.
+
+## 8. Stack
+
+- Vite, TypeScript (strict), Three.js, lil-gui, Vitest.
+- Aucun framework d'interface.
+- Scripts : `npm run dev`, `npm run build`, `npm run test`, `npm run typecheck`.

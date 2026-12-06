@@ -1,0 +1,47 @@
+/* Design tokens : source unique pour l'interface (voir SPECIFICATIONS.md, 5.6). */
+:root {
+  --color-bg: #10141a;
+  --color-surface: rgba(20, 26, 34, 0.85);
+  --color-text: #f2f4f7;
+  --color-text-muted: #9aa4b2;
+  --color-accent: #ffb020;
+  --color-left: #4da3ff;
+  --color-right: #ff6b6b;
+  --color-success: #3ecf8e;
+  --color-danger: #ff4d4f;
+
+  --font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-size-sm: 0.875rem;
+  --font-size-md: 1rem;
+  --font-size-lg: 1.25rem;
+  --font-size-xl: 1.75rem;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-family);
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+}
+
+#app canvas {
+  display: block;
+}
