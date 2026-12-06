@@ -5,6 +5,8 @@ export interface ExerciseVehicleState {
   maxTurns: number;
   x?: number;
   z?: number;
+  heading?: number;
+  speed?: number;
   /** Faux quand la voiture a quitté la piste. */
   onTrack?: boolean;
 }

@@ -1,3 +1,5 @@
+import { DEFAULTS } from '../config/defaults';
+
 /**
  * Circuit en boucle, décrit par des données. Pas de Three.js, pas de DOM.
  * Deux droites d'environ 60 m, un virage large (rayon 18 m) et un virage serré
@@ -27,11 +29,22 @@ export interface ParkedCar {
   heading: number;
 }
 
+export interface ParkingMark {
+  /** Distance du milieu de l'essieu arrière de la voiture du fond, le long de la première droite. */
+  rearAlong: number;
+  /** Même mesure pour la voiture de devant. L'intervalle libre fait `gap` mètres. */
+  frontAlong: number;
+  /** Décalage vers la droite de la ligne médiane. */
+  lateral: number;
+  gap: number;
+}
+
 export interface Track {
   width: number;
   segments: TrackSegment[];
   start: Pose;
   parked: ParkedCar[];
+  parking: ParkingMark;
 }
 
 const TWO_PI = Math.PI * 2;
@@ -123,12 +136,17 @@ export function createTrack(): Track {
 
   const rightX = -Math.cos(start.heading);
   const rightZ = Math.sin(start.heading);
-  const parkingOffset = width / 2 + 1.5;
-  const parked = [18, 28].map((distance) => {
+  const parking: ParkingMark = {
+    rearAlong: 16,
+    frontAlong: 16 + 7 + DEFAULTS.vehicle.length,
+    lateral: width / 2 + 1.5,
+    gap: 7,
+  };
+  const parked = [parking.rearAlong, parking.frontAlong].map((distance) => {
     const along = advanceStraight(start, distance);
     return {
-      x: along.x + rightX * parkingOffset,
-      z: along.z + rightZ * parkingOffset,
+      x: along.x + rightX * parking.lateral,
+      z: along.z + rightZ * parking.lateral,
       heading: along.heading,
     };
   });
@@ -138,6 +156,7 @@ export function createTrack(): Track {
     segments: [firstStraight, tight, secondStraight, wide],
     start,
     parked,
+    parking,
   };
 }
 
