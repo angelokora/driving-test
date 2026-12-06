@@ -1,11 +1,7 @@
 import * as THREE from 'three';
-import {
-  COCKPIT_EYE_LATERAL,
-  COCKPIT_WHEEL_FORWARD,
-  COCKPIT_WHEEL_HEIGHT,
-  COCKPIT_WHEEL_RADIUS,
-} from '../cameras/cockpitCamera';
+import { COCKPIT_WHEEL_RADIUS } from '../cameras/cockpitCamera';
 import { DEFAULTS } from '../config/defaults';
+import { createCockpit, type Cockpit } from './cockpit';
 import type { CarFit } from './carModel';
 
 /** Demi-voie. Positif en X local = gauche de la voiture. */
@@ -46,6 +42,7 @@ export interface CarRig {
   frontRight: THREE.Group;
   spinners: THREE.Group[];
   steeringWheel: THREE.Group;
+  cockpit: Cockpit | null;
   /** Flèches au sol devant les roues avant. Enfants des pivots, donc tournées de `-roadWheelAngle`. */
   frontHighlights: THREE.Object3D[];
   bodyMaterials: THREE.MeshStandardMaterial[];
@@ -134,23 +131,16 @@ export function createCar(geometries: CarGeometries, materials: CarMaterials): C
   const seat = addMesh(root, geometries.seat, materials.seat, false);
   seat.position.set(0.38, body.position.y + 0.4, 0.45);
 
-  const dash = addMesh(root, geometries.dash, materials.dash, false);
-  dash.position.set(0, body.position.y + 0.48, 1.7);
-
-  const steeringWheel = new THREE.Group();
-  steeringWheel.position.set(COCKPIT_EYE_LATERAL, COCKPIT_WHEEL_HEIGHT, COCKPIT_WHEEL_FORWARD);
-  const rim = addMesh(steeringWheel, geometries.steeringWheel, materials.steeringWheel, false);
-  rim.position.set(0, 0, 0);
-  const marker = addMesh(steeringWheel, geometries.steeringMarker, materials.steeringMarker, false);
-  marker.position.set(0, COCKPIT_WHEEL_RADIUS, 0);
-  root.add(steeringWheel);
+  const cockpit = createCockpit(geometries.steeringMarker);
+  root.add(cockpit.object);
 
   return {
     root,
     frontLeft: frontLeft.pivot,
     frontRight: frontRight.pivot,
     spinners: [rearLeft.spinner, rearRight.spinner, frontLeft.spinner, frontRight.spinner],
-    steeringWheel,
+    steeringWheel: cockpit.wheel,
+    cockpit,
     frontHighlights: [frontWheelArrow(frontLeft.pivot), frontWheelArrow(frontRight.pivot)],
     bodyMaterials: [body, cabin, bumper].flatMap((mesh) => ownStandardMaterials(mesh)),
     frontWheelMaterials: [frontLeft.pivot, frontRight.pivot].flatMap((pivot) => ownStandardMaterials(pivot)),
@@ -242,22 +232,9 @@ export function assembleModelCar(source: THREE.Object3D, fit: CarFit, interior: 
   const frontRight = mountWheel(frontRightNode, fit.wheels.frontRight);
   root.add(rearLeft.pivot, rearRight.pivot, frontLeft.pivot, frontRight.pivot);
 
-  const steeringWheel = new THREE.Group();
-  if (interior) {
-    const geometries = createCarGeometries();
-    const materials = createCarMaterials();
-    const seat = addMesh(root, geometries.seat, materials.seat, false);
-    seat.position.set(COCKPIT_EYE_LATERAL, 0.48, 0.35);
-    const dash = addMesh(root, geometries.dash, materials.dash, false);
-    dash.scale.set(0.42, 0.7, 0.45);
-    dash.position.set(COCKPIT_EYE_LATERAL, 0.76, COCKPIT_WHEEL_FORWARD + 0.28);
-    steeringWheel.position.set(COCKPIT_EYE_LATERAL, COCKPIT_WHEEL_HEIGHT, COCKPIT_WHEEL_FORWARD);
-    const rim = addMesh(steeringWheel, geometries.steeringWheel, materials.steeringWheel, false);
-    rim.position.set(0, 0, 0);
-    const marker = addMesh(steeringWheel, geometries.steeringMarker, materials.steeringMarker, false);
-    marker.position.set(0, COCKPIT_WHEEL_RADIUS, 0);
-    root.add(steeringWheel);
-  }
+  const cockpit = interior ? createCockpit() : null;
+  if (cockpit) root.add(cockpit.object);
+  const steeringWheel = cockpit?.wheel ?? new THREE.Group();
 
   return {
     root,
@@ -265,6 +242,7 @@ export function assembleModelCar(source: THREE.Object3D, fit: CarFit, interior: 
     frontRight: frontRight.pivot,
     spinners: [rearLeft.spinner, rearRight.spinner, frontLeft.spinner, frontRight.spinner],
     steeringWheel,
+    cockpit,
     frontHighlights: [frontWheelArrow(frontLeft.pivot), frontWheelArrow(frontRight.pivot)],
     bodyMaterials: ownStandardMaterials(chassis),
     frontWheelMaterials: [frontLeft.pivot, frontRight.pivot].flatMap((pivot) => ownStandardMaterials(pivot)),

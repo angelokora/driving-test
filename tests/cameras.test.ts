@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { createChaseState, chaseDesired, placeChase } from '../src/cameras/chaseCamera';
 import {
   COCKPIT_EYE_HEIGHT,
+  COCKPIT_FOV,
+  COCKPIT_LOOK_DOWN,
   COCKPIT_WHEEL_HEIGHT,
   COCKPIT_WHEEL_RADIUS,
   cockpitWheelDistance,
@@ -77,12 +79,16 @@ describe('vues', () => {
     placeCockpit(camera, vehicle);
     expect(camera.position.x).toBeGreaterThan(vehicle.x);
     expect(camera.position.y).toBeCloseTo(COCKPIT_EYE_HEIGHT);
+    expect(camera.fov).toBe(COCKPIT_FOV);
+    const direction = new THREE.Vector3();
+    camera.getWorldDirection(direction);
+    expect(Math.atan2(-direction.y, Math.hypot(direction.x, direction.z))).toBeCloseTo(COCKPIT_LOOK_DOWN, 2);
     expect(vehicle).toEqual(pose(0));
   });
 
-  it('le volant d’habitacle fait 38 cm et se trouve à 55 cm sous les yeux', () => {
+  it('le volant d’habitacle fait 38 cm, 55 cm devant les yeux et 25 cm plus bas', () => {
     expect(COCKPIT_WHEEL_RADIUS * 2).toBeCloseTo(0.38);
-    expect(cockpitWheelDistance()).toBeCloseTo(0.556, 2);
-    expect(COCKPIT_WHEEL_HEIGHT).toBeLessThan(COCKPIT_EYE_HEIGHT);
+    expect(cockpitWheelDistance()).toBeCloseTo(Math.hypot(0.55, 0.25), 2);
+    expect(COCKPIT_EYE_HEIGHT - COCKPIT_WHEEL_HEIGHT).toBeCloseTo(0.25);
   });
 });
