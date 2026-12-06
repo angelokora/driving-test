@@ -1,7 +1,13 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createChaseState, chaseDesired, placeChase } from '../src/cameras/chaseCamera';
-import { placeCockpit } from '../src/cameras/cockpitCamera';
+import {
+  COCKPIT_EYE_HEIGHT,
+  COCKPIT_WHEEL_HEIGHT,
+  COCKPIT_WHEEL_RADIUS,
+  cockpitWheelDistance,
+  placeCockpit,
+} from '../src/cameras/cockpitCamera';
 import { clampTopHeight, placeTop } from '../src/cameras/topCamera';
 import { nextView } from '../src/cameras/views';
 import type { VehiclePose } from '../src/sim/vehicle';
@@ -59,7 +65,13 @@ describe('vues', () => {
     const vehicle = pose(0);
     placeCockpit(camera, vehicle);
     expect(camera.position.x).toBeGreaterThan(vehicle.x);
-    expect(camera.position.y).toBeCloseTo(1.15);
+    expect(camera.position.y).toBeCloseTo(COCKPIT_EYE_HEIGHT);
     expect(vehicle).toEqual(pose(0));
+  });
+
+  it('le volant d’habitacle fait 38 cm et se trouve à 55 cm sous les yeux', () => {
+    expect(COCKPIT_WHEEL_RADIUS * 2).toBeCloseTo(0.38);
+    expect(cockpitWheelDistance()).toBeCloseTo(0.556, 2);
+    expect(COCKPIT_WHEEL_HEIGHT).toBeLessThan(COCKPIT_EYE_HEIGHT);
   });
 });
