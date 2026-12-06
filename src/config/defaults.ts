@@ -32,7 +32,7 @@ export const DEFAULTS = {
     view: 'chase' as 'top' | 'cockpit' | 'chase',
     topViewOrientation: 'car' as 'north' | 'car',
     showTrajectory: true,
-    showTireTracks: true,
+    showTireTracks: false,
     highlightFrontWheels: true,
     rearMirror: false,
     showBias: false,
