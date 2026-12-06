@@ -2,6 +2,7 @@ import GUI from 'lil-gui';
 import type { TopOrientation, ViewId } from '../cameras/views';
 import type { Settings, SettingsStore } from '../config/settings';
 import { randomBias } from '../sim/steering';
+import { mountCreditsControl } from './credits';
 import './settingsPanel.css';
 
 export interface SettingsPanelActions {
@@ -157,11 +158,13 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
     for (const controller of gui.controllersRecursive()) controller.updateDisplay();
   });
 
+  const credits = mountCreditsControl(gui.domElement);
   gui.close();
 
   return {
     destroy() {
       unsubscribe();
+      credits.destroy();
       gui.destroy();
     },
   };
