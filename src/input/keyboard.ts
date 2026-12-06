@@ -1,8 +1,9 @@
 import type { SteeringIntent } from '../sim/steering';
 
 /**
- * Clavier → intentions. La répétition est la nôtre (`repeatMs`) :
+ * Clavier → intentions. La répétition du volant est la nôtre (`repeatMs`) :
  * les `event.repeat` du système sont ignorés.
+ * ↑ et ↓ sont des niveaux (maintenus). Espace et R sont des fronts.
  */
 
 export interface KeyEvent {
@@ -17,10 +18,23 @@ export interface HoldState {
   nextAt: number | null;
 }
 
+export type EdgeIntent = 'pause' | 'reset';
+
 export interface KeyboardState {
   left: HoldState;
   right: HoldState;
+  throttle: boolean;
+  brake: boolean;
   queued: SteeringIntent[];
+  edges: EdgeIntent[];
+}
+
+export interface InputFrame {
+  steering: SteeringIntent[];
+  throttle: boolean;
+  brake: boolean;
+  pause: boolean;
+  reset: boolean;
 }
 
 const MAX_CATCH_UP = 8;
@@ -29,7 +43,10 @@ export function createKeyboardState(): KeyboardState {
   return {
     left: { held: false, nextAt: null },
     right: { held: false, nextAt: null },
+    throttle: false,
+    brake: false,
     queued: [],
+    edges: [],
   };
 }
 
@@ -55,11 +72,29 @@ export function reduceKey(state: KeyboardState, event: KeyEvent, now: number, re
   if (event.type === 'keydown' && event.code === 'KeyC') {
     return { ...state, queued: [...state.queued, 'center'] };
   }
+  if (event.type === 'keydown' && event.code === 'ArrowUp') {
+    return { ...state, throttle: true };
+  }
+  if (event.type === 'keydown' && event.code === 'ArrowDown') {
+    return { ...state, brake: true };
+  }
+  if (event.type === 'keydown' && event.code === 'Space') {
+    return { ...state, edges: [...state.edges, 'pause'] };
+  }
+  if (event.type === 'keydown' && event.code === 'KeyR') {
+    return { ...state, edges: [...state.edges, 'reset'] };
+  }
   if (event.type === 'keyup' && event.code === 'ArrowLeft') {
     return { ...state, left: releaseHold() };
   }
   if (event.type === 'keyup' && event.code === 'ArrowRight') {
     return { ...state, right: releaseHold() };
+  }
+  if (event.type === 'keyup' && event.code === 'ArrowUp') {
+    return { ...state, throttle: false };
+  }
+  if (event.type === 'keyup' && event.code === 'ArrowDown') {
+    return { ...state, brake: false };
   }
   return state;
 }
@@ -81,15 +116,29 @@ export function consumeKeyboard(
   state: KeyboardState,
   now: number,
   repeatMs: number,
-): { state: KeyboardState; intents: SteeringIntent[] } {
-  const intents = [...state.queued];
+): { state: KeyboardState; frame: InputFrame } {
+  const steering = [...state.queued];
   const left = pollHold(state.left, now, repeatMs);
   const right = pollHold(state.right, now, repeatMs);
-  for (let i = 0; i < left.steps; i++) intents.push('steerLeft');
-  for (let i = 0; i < right.steps; i++) intents.push('steerRight');
+  for (let i = 0; i < left.steps; i++) steering.push('steerLeft');
+  for (let i = 0; i < right.steps; i++) steering.push('steerRight');
+  const pauseEdges = state.edges.filter((edge) => edge === 'pause').length;
   return {
-    state: { left: left.hold, right: right.hold, queued: [] },
-    intents,
+    state: {
+      left: left.hold,
+      right: right.hold,
+      throttle: state.throttle,
+      brake: state.brake,
+      queued: [],
+      edges: [],
+    },
+    frame: {
+      steering,
+      throttle: state.throttle,
+      brake: state.brake,
+      pause: pauseEdges % 2 === 1,
+      reset: state.edges.includes('reset'),
+    },
   };
 }
 
@@ -98,10 +147,10 @@ function isTypingTarget(target: EventTarget | null): boolean {
   return target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable;
 }
 
-const CAPTURED = new Set(['ArrowLeft', 'ArrowRight', 'KeyC']);
+const CAPTURED = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'KeyC', 'KeyR', 'Space']);
 
 export interface KeyboardController {
-  consume(now: number): SteeringIntent[];
+  consume(now: number): InputFrame;
   isSteerHeld(): boolean;
   dispose(): void;
 }
@@ -137,7 +186,7 @@ export function attachKeyboard(target: EventTarget, getRepeatMs: () => number): 
     consume(now: number) {
       const result = consumeKeyboard(state, now, getRepeatMs());
       state = result.state;
-      return result.intents;
+      return result.frame;
     },
     isSteerHeld() {
       return state.left.held || state.right.held;

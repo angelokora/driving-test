@@ -13,38 +13,38 @@ describe('clavier du volant', () => {
     state = reduceKey(state, key({ type: 'keydown', code: 'ArrowRight' }), 0, repeatMs);
     state = reduceKey(state, key({ type: 'keydown', code: 'ArrowRight', repeat: true }), 30, repeatMs);
     const consumed = consumeKeyboard(state, 30, repeatMs);
-    expect(consumed.intents).toEqual(['steerRight']);
+    expect(consumed.frame.steering).toEqual(['steerRight']);
   });
 
   it('maintenir la touche donne un pas toutes les 150 ms', () => {
     let state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'ArrowRight' }), 0, repeatMs);
     let consumed = consumeKeyboard(state, 0, repeatMs);
-    expect(consumed.intents).toEqual(['steerRight']);
+    expect(consumed.frame.steering).toEqual(['steerRight']);
 
     consumed = consumeKeyboard(consumed.state, 149, repeatMs);
-    expect(consumed.intents).toEqual([]);
+    expect(consumed.frame.steering).toEqual([]);
 
     consumed = consumeKeyboard(consumed.state, 150, repeatMs);
-    expect(consumed.intents).toEqual(['steerRight']);
+    expect(consumed.frame.steering).toEqual(['steerRight']);
 
     consumed = consumeKeyboard(consumed.state, 450, repeatMs);
-    expect(consumed.intents).toEqual(['steerRight', 'steerRight']);
+    expect(consumed.frame.steering).toEqual(['steerRight', 'steerRight']);
   });
 
   it('relâcher arrête les pas', () => {
     let state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'ArrowLeft' }), 0, repeatMs);
     state = consumeKeyboard(state, 0, repeatMs).state;
     state = reduceKey(state, key({ type: 'keyup', code: 'ArrowLeft' }), 160, repeatMs);
-    expect(consumeKeyboard(state, 1000, repeatMs).intents).toEqual([]);
+    expect(consumeKeyboard(state, 1000, repeatMs).frame.steering).toEqual([]);
   });
 
   it('C remet droit une seule fois, même si la touche reste enfoncée', () => {
     let state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'KeyC' }), 0, repeatMs);
     state = reduceKey(state, key({ type: 'keydown', code: 'KeyC', repeat: true }), 40, repeatMs);
     let consumed = consumeKeyboard(state, 40, repeatMs);
-    expect(consumed.intents).toEqual(['center']);
+    expect(consumed.frame.steering).toEqual(['center']);
     consumed = consumeKeyboard(consumed.state, 400, repeatMs);
-    expect(consumed.intents).toEqual([]);
+    expect(consumed.frame.steering).toEqual([]);
   });
 
   it('ignore les touches quand on écrit dans un champ', () => {
@@ -54,6 +54,30 @@ describe('clavier du volant', () => {
       0,
       repeatMs,
     );
-    expect(consumeKeyboard(state, 0, repeatMs).intents).toEqual([]);
+    expect(consumeKeyboard(state, 0, repeatMs).frame.steering).toEqual([]);
+  });
+
+  it('↑ et ↓ restent actifs tant que la touche est tenue', () => {
+    let state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'ArrowUp' }), 0, repeatMs);
+    state = reduceKey(state, key({ type: 'keydown', code: 'ArrowUp', repeat: true }), 40, repeatMs);
+    let consumed = consumeKeyboard(state, 40, repeatMs);
+    expect(consumed.frame.throttle).toBe(true);
+    expect(consumed.frame.brake).toBe(false);
+
+    state = reduceKey(consumed.state, key({ type: 'keyup', code: 'ArrowUp' }), 80, repeatMs);
+    state = reduceKey(state, key({ type: 'keydown', code: 'ArrowDown' }), 80, repeatMs);
+    consumed = consumeKeyboard(state, 80, repeatMs);
+    expect(consumed.frame.throttle).toBe(false);
+    expect(consumed.frame.brake).toBe(true);
+  });
+
+  it('Espace et R sont des fronts, ignorés quand le système répète', () => {
+    let state = reduceKey(createKeyboardState(), key({ type: 'keydown', code: 'Space' }), 0, repeatMs);
+    state = reduceKey(state, key({ type: 'keydown', code: 'Space', repeat: true }), 20, repeatMs);
+    state = reduceKey(state, key({ type: 'keydown', code: 'KeyR' }), 20, repeatMs);
+    const consumed = consumeKeyboard(state, 20, repeatMs);
+    expect(consumed.frame.pause).toBe(true);
+    expect(consumed.frame.reset).toBe(true);
+    expect(consumeKeyboard(consumed.state, 40, repeatMs).frame.pause).toBe(false);
   });
 });
