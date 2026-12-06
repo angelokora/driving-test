@@ -1,5 +1,6 @@
 import GUI from 'lil-gui';
 import type { Settings, SettingsStore } from '../config/settings';
+import { randomBias } from '../sim/steering';
 import './settingsPanel.css';
 
 export interface SettingsPanelActions {
@@ -18,8 +19,10 @@ interface SettingsView {
   autoCenter: boolean;
   autoCenterTurnsPerSecond: number;
   maxForwardKmh: number;
+  biasTurns: number;
   paused: boolean;
   timeScale: number;
+  showBias: boolean;
 }
 
 function readIntoView(view: SettingsView, settings: Settings): void {
@@ -30,8 +33,10 @@ function readIntoView(view: SettingsView, settings: Settings): void {
   view.autoCenter = settings.steering.autoCenter;
   view.autoCenterTurnsPerSecond = settings.steering.autoCenterTurnsPerSecond;
   view.maxForwardKmh = settings.vehicle.maxForwardKmh;
+  view.biasTurns = settings.vehicle.biasTurns;
   view.paused = settings.simulation.paused;
   view.timeScale = settings.simulation.timeScale;
+  view.showBias = settings.display.showBias;
 }
 
 export function createSettingsPanel(store: SettingsStore, actions: SettingsPanelActions): SettingsPanel {
@@ -43,8 +48,10 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
     autoCenter: false,
     autoCenterTurnsPerSecond: 0,
     maxForwardKmh: 0,
+    biasTurns: 0,
     paused: false,
     timeScale: 1,
+    showBias: false,
   };
   readIntoView(view, store.get());
 
@@ -61,8 +68,9 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
         autoCenter: view.autoCenter,
         autoCenterTurnsPerSecond: view.autoCenterTurnsPerSecond,
       },
-      vehicle: { maxForwardKmh: view.maxForwardKmh },
+      vehicle: { maxForwardKmh: view.maxForwardKmh, biasTurns: view.biasTurns },
       simulation: { paused: view.paused, timeScale: view.timeScale },
+      display: { showBias: view.showBias },
     });
   };
 
@@ -76,6 +84,21 @@ export function createSettingsPanel(store: SettingsStore, actions: SettingsPanel
 
   const vehicle = gui.addFolder('Voiture');
   vehicle.add(view, 'maxForwardKmh', 10, 50, 1).name('Vitesse max (km/h)').onChange(commit);
+  vehicle.add(view, 'biasTurns', -0.3, 0.3, 0.01).name('Dérive (tours)').onChange(commit);
+  vehicle
+    .add(
+      {
+        randomBias() {
+          view.biasTurns = randomBias(-0.25, 0.25, Math.random);
+          commit();
+        },
+      },
+      'randomBias',
+    )
+    .name('Dérive aléatoire');
+
+  const display = gui.addFolder('Affichage');
+  display.add(view, 'showBias').name('Afficher la dérive').onChange(commit);
 
   const simulation = gui.addFolder('Simulation');
   simulation.add(view, 'paused').name('Pause').onChange(commit);

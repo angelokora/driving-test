@@ -142,8 +142,23 @@ describe('véhicule', () => {
     const path = 4 * dt * steps;
     const radius = path / Math.abs(state.heading);
     expect(radius).toBeCloseTo(expected, 3);
-    // SPECIFICATIONS.md dit « environ 4,3 m ». Avec 1,5 tour et un rapport de 15,
-    // l'angle max est 36°, donc le rayon est environ 3,44 m.
     expect(expected).toBeCloseTo(3.44, 2);
+  });
+
+  it('une dérive négative tire à gauche, et le volant opposé remet droit', () => {
+    const bias = DEFAULTS.vehicle.biasTurns;
+    const pulling = roadWheelAngleRadians(0, bias, DEFAULTS.steering.steeringRatio);
+    const before = forward(0);
+    const turned = run(createVehicleState(), { ...throttle, roadWheelAngle: pulling }, 3);
+    expect(bias).toBeLessThan(0);
+    expect(pulling).toBeLessThan(0);
+    expect(turned.heading).toBeGreaterThan(0);
+    expect(crossY(before, forward(turned.heading))).toBeGreaterThan(0);
+
+    const corrected = roadWheelAngleRadians(-bias, bias, DEFAULTS.steering.steeringRatio);
+    expect(corrected).toBeCloseTo(0, 10);
+    const straight = run(createVehicleState(), { ...throttle, roadWheelAngle: corrected }, 3);
+    expect(straight.heading).toBeCloseTo(0, 8);
+    expect(straight.x).toBeCloseTo(0, 6);
   });
 });
