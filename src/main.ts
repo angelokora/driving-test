@@ -7,7 +7,7 @@ import { attachKeyboard } from './input/keyboard';
 import { attachPointerSteering } from './input/pointerSteering';
 import { loadDrivingAssets } from './scene/assets';
 import { assembleModelCar, createCar, createCarGeometries, createCarMaterials, setTopWheelCue, updateCar, WHEEL_LATERAL } from './scene/car';
-import { assembleKiriCar, loadKiriModel } from './scene/kiriCar';
+import { assembleKiriCar, loadKiriModel, setCabinLight } from './scene/kiriCar';
 import { createMirrorOverlay } from './scene/mirrorOverlay';
 import { createParkingGuide } from './scene/parkingGuide';
 import { markPlayerOnly, showPlayerTo } from './scene/playerLayer';
@@ -337,6 +337,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     activeView = settings.display.view;
     cameras.update(vehicle, frameDt, settings.display.view, settings.display.topViewOrientation);
     setTopWheelCue(player, cameras.view === 'top' && settings.display.highlightFrontWheels);
+    setCabinLight(player, cameras.view === 'cockpit');
     player.cockpit?.update(Math.abs(vehicle.speed), cameras.view === 'cockpit');
     markPlayerOnly(player.root);
     rearMirror.setVisible(settings.display.rearMirror);

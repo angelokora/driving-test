@@ -54,6 +54,8 @@ export interface CarRig {
   /** Axe local du volant. +Z emmène le haut vers la droite quand le signe est +1. */
   steerAxis: 'x' | 'y' | 'z';
   steerSign: number;
+  /** Appoint d'habitacle. Nul sur les voitures Kenney. Éteint hors vue habitacle. */
+  cabinLight: THREE.PointLight | null;
 }
 
 export const TOP_BODY_OPACITY = 0.35;
@@ -154,6 +156,7 @@ export function createCar(geometries: CarGeometries, materials: CarMaterials): C
     wheelRadius: WHEEL_RADIUS,
     steerAxis: 'z',
     steerSign: 1,
+    cabinLight: null,
   };
 }
 
@@ -260,6 +263,7 @@ export function assembleModelCar(source: THREE.Object3D, fit: CarFit, interior: 
     wheelRadius: WHEEL_RADIUS,
     steerAxis: 'z',
     steerSign: 1,
+    cabinLight: null,
   };
 }
 

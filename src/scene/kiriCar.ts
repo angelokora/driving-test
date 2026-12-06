@@ -4,8 +4,12 @@ import { addFrontWheelArrow, claimMaterials, type CarRig } from './car';
 import {
   alignWheels,
   alignmentColumns,
+  disableVertexColors,
   isKiriBody,
   isKiriGlass,
+  KIRI_TEXTURE_FILES,
+  paintsBodyWhite,
+  redirectTextureUrl,
   steeringSpin,
   wheelRadiusOf,
   type Vec3,
@@ -14,7 +18,10 @@ import {
 import { markPlayerOnly } from './playerLayer';
 
 export const GLASS_OPACITY = 0.25;
+/** Appoint chaud, assez fort pour lire le volant sans éclairer la route. */
+export const CABIN_LIGHT_INTENSITY = 12;
 const ACCENT = 0xffb020;
+const MARKER_HEIGHT = 0.08;
 
 const WHEELS = {
   frontLeft: 'kiri86_Wheel_FL',
@@ -26,18 +33,27 @@ const WHEELS = {
 const STEERING = 'kiri86_Steering_Wheel';
 
 export function loadKiriModel(maxAnisotropy = 1): Promise<THREE.Group> {
-  const loader = new FBXLoader();
+  const manager = new THREE.LoadingManager();
+  manager.setURLModifier((url) => redirectTextureUrl(url, KIRI_TEXTURE_FILES));
+  manager.addHandler(/\.(jpg|jpeg|png)$/i, new MarkedTextureLoader(manager));
+  const loader = new FBXLoader(manager);
   loader.setResourcePath('/assets/models/kiri86/');
   return new Promise((resolve, reject) => {
     loader.load(
       '/assets/models/kiri86/kiri86.fbx',
       (group) => {
         const anisotropy = Math.max(maxAnisotropy, 1);
+        const materials: THREE.Material[] = [];
         group.traverse((child) => {
           if (!(child instanceof THREE.Mesh)) return;
-          const materials = Array.isArray(child.material) ? child.material : [child.material];
-          for (const material of materials) tuneTexture(material, anisotropy);
+          const meshMaterials = Array.isArray(child.material) ? child.material : [child.material];
+          for (const material of meshMaterials) {
+            tuneTexture(material, anisotropy);
+            whitenBodyPaint(child.name, material);
+            materials.push(material);
+          }
         });
+        disableVertexColors(materials);
         resolve(group);
       },
       undefined,
@@ -86,12 +102,18 @@ export function assembleKiriCar(source: THREE.Object3D): CarRig {
   const frontRight = mountAtCenter(frontRightNode, root);
   const steering = mountAtCenter(steeringNode, root);
   const marker = new THREE.Mesh(
-    new THREE.BoxGeometry(0.04, 0.05, 0.02),
-    new THREE.MeshStandardMaterial({ color: ACCENT, roughness: 0.45 }),
+    new THREE.BoxGeometry(0.04, MARKER_HEIGHT, 0.03),
+    new THREE.MeshBasicMaterial({ color: ACCENT }),
   );
   marker.name = 'steering-marker';
-  marker.position.set(0, steerSize.y / 2, 0);
+  marker.position.set(0, steerSize.y / 2, -0.03);
   steering.pivot.add(marker);
+
+  const cabinLight = new THREE.PointLight(0xfff1dc, 0, 1.8, 2);
+  cabinLight.name = 'cabin-light';
+  cabinLight.position.set(0.2, 1.22, 1.25);
+  cabinLight.castShadow = false;
+  root.add(cabinLight);
 
   markPlayerOnly(root);
   return {
@@ -107,7 +129,14 @@ export function assembleKiriCar(source: THREE.Object3D): CarRig {
     wheelRadius: align.wheelRadius,
     steerAxis: spin.axis,
     steerSign: spin.sign,
+    cabinLight,
   };
+}
+
+/** Allume l'appoint seulement en vue habitacle. */
+export function setCabinLight(rig: CarRig, enabled: boolean): void {
+  if (!rig.cabinLight) return;
+  rig.cabinLight.intensity = enabled ? CABIN_LIGHT_INTENSITY : 0;
 }
 
 function applyAlign(target: THREE.Object3D, align: WheelAlign): void {
@@ -137,6 +166,12 @@ function tuneSurfaces(root: THREE.Object3D): void {
       }
     } else if (child.name === 'kiri86_Interior') {
       for (const material of cloneMaterials(child)) material.side = THREE.DoubleSide;
+    } else if (child.name === STEERING) {
+      for (const material of cloneMaterials(child)) {
+        if (material instanceof THREE.MeshPhongMaterial || material instanceof THREE.MeshStandardMaterial) {
+          material.emissive.set(0x3a342c);
+        }
+      }
     }
   });
 }
@@ -166,6 +201,26 @@ function cloneMaterials(mesh: THREE.Mesh): THREE.Material[] {
   const clones = sources.map((material) => material.clone());
   mesh.material = Array.isArray(mesh.material) ? clones : (clones[0] ?? mesh.material);
   return clones;
+}
+
+/** Mémorise le nom demandé : FBXLoader écrase `texture.name` juste après. */
+class MarkedTextureLoader extends THREE.TextureLoader {
+  override load(
+    ...args: Parameters<THREE.TextureLoader['load']>
+  ): ReturnType<THREE.TextureLoader['load']> {
+    const texture = super.load(...args);
+    texture.userData.sourceUrl = args[0];
+    return texture;
+  }
+}
+
+function whitenBodyPaint(meshName: string, material: THREE.Material): void {
+  if (!('color' in material) || !(material.color instanceof THREE.Color)) return;
+  if (!('map' in material) || !(material.map instanceof THREE.Texture)) return;
+  const source = material.map.userData.sourceUrl;
+  const textureName = typeof source === 'string' ? source : material.map.name;
+  if (!paintsBodyWhite(meshName, textureName)) return;
+  material.color.set(0xffffff);
 }
 
 function tuneTexture(material: THREE.Material, anisotropy: number): void {

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { setTopWheelCue, updateCar } from '../src/scene/car';
-import { assembleKiriCar, GLASS_OPACITY } from '../src/scene/kiriCar';
+import { assembleKiriCar, CABIN_LIGHT_INTENSITY, GLASS_OPACITY, setCabinLight } from '../src/scene/kiriCar';
 import { PLAYER_LAYER } from '../src/scene/playerLayer';
 
 function wheel(name: string, center: THREE.Vector3, diameter: number): THREE.Mesh {
@@ -69,9 +69,12 @@ describe('montage de la Kiri', () => {
     const marker = car.steeringWheel.getObjectByName('steering-marker');
     if (!marker) throw new Error('repère manquant');
     expect(marker.position.y).toBeGreaterThan(0);
-    const material = marker instanceof THREE.Mesh ? marker.material : null;
-    if (!(material instanceof THREE.MeshStandardMaterial)) throw new Error('matériau du repère manquant');
+    if (!(marker instanceof THREE.Mesh)) throw new Error('repère manquant');
+    const material = marker.material;
+    if (!(material instanceof THREE.MeshBasicMaterial)) throw new Error('matériau du repère manquant');
     expect(material.color.getHex()).toBe(0xffb020);
+    if (!(marker.geometry instanceof THREE.BoxGeometry)) throw new Error('géométrie du repère manquante');
+    expect(marker.geometry.parameters.height).toBeGreaterThanOrEqual(0.06);
     const turned = marker.position.clone().applyQuaternion(car.steeringWheel.quaternion);
     expect(turned.x).toBeLessThan(0);
   });
@@ -97,5 +100,19 @@ describe('montage de la Kiri', () => {
     expect(car.root.layers.isEnabled(PLAYER_LAYER)).toBe(true);
     expect(car.root.layers.isEnabled(0)).toBe(false);
     expect(car.cockpit).toBeNull();
+  });
+
+  it('n’allume l’habitacle qu’à la demande et éclaircit le volant', () => {
+    expect(car.cabinLight?.intensity).toBe(0);
+    setCabinLight(car, true);
+    expect(car.cabinLight?.intensity).toBe(CABIN_LIGHT_INTENSITY);
+    expect(car.cabinLight?.position.y).toBeGreaterThan(1);
+    setCabinLight(car, false);
+    expect(car.cabinLight?.intensity).toBe(0);
+    const wheel = car.root.getObjectByName('kiri86_Steering_Wheel');
+    if (!(wheel instanceof THREE.Mesh)) throw new Error('volant manquant');
+    const material = wheel.material;
+    if (!(material instanceof THREE.MeshPhongMaterial)) throw new Error('matériau du volant manquant');
+    expect(material.emissive.getHex()).toBeGreaterThan(0);
   });
 });
