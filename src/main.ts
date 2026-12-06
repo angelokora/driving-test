@@ -11,12 +11,14 @@ import { createTireTracks } from './scene/tireTracks';
 import { createTrackObject, type RoadTextures } from './scene/trackMesh';
 import { createTrajectory } from './scene/trajectory';
 import { createWorld, type World } from './scene/world';
+import { createFindStraight, longStraight, straightSpeedMps, STRAIGHT_SPEED_KMH } from './exercises/findStraight';
 import { createInstructorDrill } from './exercises/instructorDrill';
 import { createLoop, stepLoop } from './sim/loop';
 import { applySteeringIntent, setWheelTurns, stepAutoCenter, type SteeringState } from './sim/steering';
 import { TRACK, isOnTrack } from './sim/track';
 import { bodyPoint, resetVehicle, stepVehicle, type VehicleState } from './sim/vehicle';
 import { createExerciseMenu, type ExerciseMenu } from './ui/exerciseMenu';
+import { createFindStraightPanel } from './ui/findStraightPanel';
 import { browserSpeech, createExercisePanel } from './ui/exercisePanel';
 import { createHelpOverlay } from './ui/helpOverlay';
 import { createInstructionBanner } from './ui/instructionBanner';
@@ -101,9 +103,34 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     (turns) => hud.setGhost(turns),
     () => exerciseMenu.setActive('free'),
   );
+  let exerciseBias: number | null = null;
+  const placeOnStraight = (zeroWheel: boolean) => {
+    const start = longStraight().start;
+    vehicle = { ...resetVehicle(start), speed: straightSpeedMps(), gear: 'forward' };
+    if (!zeroWheel) return;
+    const params = toSteeringParams(settingsStore.get());
+    if (exerciseBias !== null) params.biasTurns = exerciseBias;
+    steering = setWheelTurns(0, params);
+  };
+  const straightPanel = createFindStraightPanel(dock.element, instruction, () => {
+    exerciseBias = null;
+    exerciseMenu.setActive('free');
+  });
   exerciseMenu = createExerciseMenu(dock.addGroup('Exercice'), (choice) => {
-    if (choice === 'free') exercisePanel.close();
-    else exercisePanel.open(createInstructorDrill());
+    if (choice === 'free') {
+      exercisePanel.dismiss();
+      exerciseBias = null;
+      straightPanel.dismiss();
+      return;
+    }
+    if (choice === 'instructor') {
+      exerciseBias = null;
+      straightPanel.dismiss();
+      exercisePanel.open(createInstructorDrill());
+      return;
+    }
+    exercisePanel.dismiss();
+    straightPanel.open(createFindStraight());
   });
   createHelpOverlay(document.body, browserStorage());
   createSettingsPanel(settingsStore, {
@@ -126,7 +153,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     if (input.pause) {
       settingsStore.update({ simulation: { paused: !settingsStore.get().simulation.paused } });
     }
-    if (input.reset) {
+    if (input.reset && !straightPanel.exercise()?.isCruising()) {
       vehicle = spawn();
       travel = 0;
       tracks.clear();
@@ -139,6 +166,13 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
 
     const settings = settingsStore.get();
     const steeringParams = toSteeringParams(settings);
+    if (exerciseBias !== null) steeringParams.biasTurns = exerciseBias;
+    const straight = straightPanel.exercise();
+    const cruising = straight?.isCruising() === true;
+    if (cruising && straight) {
+      exerciseBias = straight.biasTurns();
+      if (straight.consumeReset()) placeOnStraight(true);
+    }
     steering = setWheelTurns(steering.wheelTurns, steeringParams);
     for (const intent of input.steering) {
       steering = applySteeringIntent(steering, intent, steeringParams);
@@ -157,19 +191,37 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
         paused: settings.simulation.paused,
       },
       (dt) => {
-        if (!keyboard.isSteerHeld() && !pointer.isDragging()) {
+        if (!cruising && !keyboard.isSteerHeld() && !pointer.isDragging()) {
           steering = stepAutoCenter(steering, dt, steeringParams);
         }
+        const vehicleSettings = toVehicleSettings(settings);
+        if (cruising) vehicleSettings.maxForwardKmh = STRAIGHT_SPEED_KMH;
         vehicle = stepVehicle(
           vehicle,
           {
-            throttle: input.throttle || pedals.throttle,
-            brake: input.brake || pedals.brake,
+            throttle: cruising || input.throttle || pedals.throttle,
+            brake: cruising ? false : input.brake || pedals.brake,
             roadWheelAngle: steering.roadWheelAngle,
           },
           dt,
-          toVehicleSettings(settings),
+          vehicleSettings,
         );
+        if (cruising && straight) {
+          const onTrack = [WHEEL_LATERAL, -WHEEL_LATERAL].every((lateral) =>
+            [0, wheelbase()].every((forward) => {
+              const point = bodyPoint(vehicle, lateral, forward);
+              return isOnTrack(point.x, point.z);
+            }),
+          );
+          straight.update(dt, {
+            wheelTurns: steering.wheelTurns,
+            maxTurns: steeringParams.maxTurns,
+            x: vehicle.x,
+            z: vehicle.z,
+            onTrack,
+          });
+          if (straight.consumeReset()) placeOnStraight(false);
+        }
         travel += vehicle.speed * dt;
       },
     );
@@ -195,13 +247,14 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
       atLimit: steering.atLimit,
       biasTurns: settings.vehicle.biasTurns,
       showBias: settings.display.showBias,
-      exerciseHidesBias: false,
+      exerciseHidesBias: exerciseBias !== null,
     });
 
     exercisePanel.update(frameDt, {
       wheelTurns: steering.wheelTurns,
       maxTurns: steeringParams.maxTurns,
     });
+    straightPanel.sync();
 
     menu.setActive(settings.display.view);
     if (settings.display.view === 'chase' && activeView !== 'chase') cameras.resetChase();

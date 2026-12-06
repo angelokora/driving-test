@@ -34,6 +34,8 @@ export function browserSpeech(): SpeechSink {
 
 export interface ExercisePanel {
   open(drill: InstructorDrill): void;
+  /** Ferme sans prévenir le menu (changement d’exercice). */
+  dismiss(): void;
   close(): void;
   update(dt: number, state: ExerciseVehicleState): void;
   destroy(): void;
@@ -160,19 +162,25 @@ export function createExercisePanel(
     render();
   }
 
-  function close(): void {
-    if (panel.hidden && !drill) return;
+  function dismiss(): void {
     drill?.stop();
     drill = null;
     speech.cancel();
     onGhost(null);
     banner.set(null);
     panel.hidden = true;
+    mode = 'intro';
+  }
+
+  function close(): void {
+    if (panel.hidden && !drill) return;
+    dismiss();
     onClose();
   }
 
   return {
     open,
+    dismiss,
     close,
     update(dt, state) {
       vehicle = state;
