@@ -1,17 +1,9 @@
-.exercise-dock {
-  position: fixed;
-  top: var(--space-4);
-  left: var(--space-4);
-  z-index: 2;
+.exercise-panel {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-3);
-  max-width: min(22rem, calc(100% - var(--space-6)));
-}
-
-.exercise-menu,
-.exercise-panel {
+  padding: var(--space-3);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: var(--shadow);
@@ -19,21 +11,13 @@
   font-family: var(--font-family);
 }
 
-.exercise-menu {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-2);
-}
-
-.exercise-menu__title {
-  padding: 0 var(--space-2);
-  color: var(--color-text-muted);
-  font-size: var(--font-size-sm);
+.exercise-panel[hidden] {
+  display: none;
 }
 
 .exercise-menu__button,
-.exercise-panel__button {
+.exercise-panel__button,
+.view-menu__button {
   border: 0;
   border-radius: var(--radius-sm);
   padding: var(--space-2) var(--space-3);
@@ -45,34 +29,10 @@
 }
 
 .exercise-menu__button.is-active,
-.exercise-panel__button.is-active {
+.exercise-panel__button.is-active,
+.view-menu__button.is-active {
   background: var(--color-accent);
   color: var(--color-bg);
-}
-
-.exercise-panel {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
-}
-
-.exercise-panel__title,
-.exercise-panel__body {
-  margin: 0;
-}
-
-.exercise-panel__title {
-  font-size: var(--font-size-lg);
-}
-
-.exercise-panel__body {
-  font-size: var(--font-size-md);
-  white-space: pre-line;
-}
-
-.exercise-panel__body.is-success {
-  color: var(--color-success);
 }
 
 .exercise-panel__voice {
@@ -86,5 +46,6 @@
 .exercise-panel__actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: center;
   gap: var(--space-2);
 }

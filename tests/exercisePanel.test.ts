@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInstructorDrill } from '../src/exercises/instructorDrill';
 import { createExerciseMenu } from '../src/ui/exerciseMenu';
 import { browserSpeech, createExercisePanel, type SpeechSink } from '../src/ui/exercisePanel';
+import type { InstructionBanner, InstructionContent } from '../src/ui/instructionBanner';
 
 class FakeNode {
   className = '';
@@ -51,6 +52,16 @@ function installDocument(): FakeNode[] {
   return created;
 }
 
+function recordingBanner(): InstructionBanner & { content: InstructionContent | null } {
+  return {
+    content: null,
+    set(content) {
+      this.content = content;
+    },
+    destroy() {},
+  };
+}
+
 function find(nodes: FakeNode[], text: string): FakeNode {
   const node = nodes.find((candidate) => candidate.textContent === text);
   if (!node) throw new Error(`introuvable : ${text}`);
@@ -73,20 +84,26 @@ describe('panneau des consignes', () => {
       cancel() {},
     };
     const ghosts: Array<number | null> = [];
+    const banner = recordingBanner();
     const panel = createExercisePanel(
       new FakeNode() as unknown as HTMLElement,
+      banner,
       speech,
       (turns) => ghosts.push(turns),
       () => {},
     );
+    const panelElement = created.find((node) => node.className === 'exercise-panel');
+    expect(panelElement?.hidden).toBe(true);
     const checkbox = created.find((node) => node.type === 'checkbox');
     expect(checkbox?.disabled).toBe(true);
     expect(checkbox?.checked).toBe(false);
 
     panel.open(createInstructorDrill(() => 0));
+    expect(panelElement?.hidden).toBe(false);
     find(created, 'Commencer').dispatch('click');
-    const body = created.find((node) => node.className.includes('exercise-panel__body'));
-    expect(body?.textContent).toBe('un quart de tour à droite');
+    expect(banner.content?.text).toBe('un quart de tour à droite');
+    expect(banner.content?.progress).toBe('Consigne 1 / 10');
+    expect(banner.content?.prominent).toBe(true);
     expect(spoken).toEqual([]);
 
     find(created, 'Montrer').dispatch('click');
@@ -121,6 +138,7 @@ describe('panneau des consignes', () => {
     const created = installDocument();
     const panel = createExercisePanel(
       new FakeNode() as unknown as HTMLElement,
+      recordingBanner(),
       speech,
       () => {},
       () => {},

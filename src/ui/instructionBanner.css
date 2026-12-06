@@ -1,0 +1,41 @@
+.instruction-banner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+  box-shadow: var(--shadow);
+  color: var(--color-text);
+  font-family: var(--font-family);
+  text-align: center;
+}
+
+.instruction-banner[hidden] {
+  display: none;
+}
+
+.instruction-banner__progress,
+.instruction-banner__text {
+  margin: 0;
+}
+
+.instruction-banner__progress {
+  color: var(--color-text-muted);
+  font-size: var(--font-size-md);
+}
+
+.instruction-banner__text {
+  font-size: var(--font-size-lg);
+  white-space: pre-line;
+}
+
+.instruction-banner__text.is-prominent {
+  font-size: var(--font-size-xl);
+}
+
+.instruction-banner__text.is-success {
+  color: var(--color-success);
+}

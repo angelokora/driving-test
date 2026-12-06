@@ -1,5 +1,7 @@
 import type { InstructorDrill } from '../exercises/instructorDrill';
+import { DRILL_LENGTH } from '../exercises/instructorDrill';
 import type { ExerciseVehicleState } from '../exercises/exercise';
+import { formatCueProgress, type InstructionBanner } from './instructionBanner';
 import './exercise.css';
 
 export const INSTRUCTOR_INTRO =
@@ -39,6 +41,7 @@ export interface ExercisePanel {
 
 export function createExercisePanel(
   parent: HTMLElement,
+  banner: InstructionBanner,
   speech: SpeechSink,
   onGhost: (turns: number | null) => void,
   onClose: () => void,
@@ -46,13 +49,6 @@ export function createExercisePanel(
   const panel = document.createElement('section');
   panel.className = 'exercise-panel';
   panel.hidden = true;
-
-  const title = document.createElement('h2');
-  title.className = 'exercise-panel__title';
-  title.textContent = 'Consignes du moniteur';
-
-  const body = document.createElement('p');
-  body.className = 'exercise-panel__body';
 
   const voice = document.createElement('label');
   voice.className = 'exercise-panel__voice';
@@ -71,7 +67,7 @@ export function createExercisePanel(
   const restartButton = actionButton('Recommencer');
   const backButton = actionButton('Retour');
   actions.append(startButton, showButton, restartButton, backButton);
-  panel.append(title, body, voice, actions);
+  panel.append(voice, actions);
   parent.append(panel);
 
   let drill: InstructorDrill | null = null;
@@ -120,10 +116,23 @@ export function createExercisePanel(
     showButton.hidden = mode !== 'play';
     restartButton.hidden = mode !== 'result';
     voice.hidden = mode === 'result';
-    body.classList.toggle('is-success', mode === 'play' && snap?.success === true);
-    if (mode === 'intro') body.textContent = INSTRUCTOR_INTRO;
-    else if (mode === 'result') body.textContent = snap?.result?.lines.join('\n') ?? '';
-    else body.textContent = snap?.cueText ?? '';
+    if (mode === 'intro') {
+      banner.set({ text: INSTRUCTOR_INTRO, progress: null, success: false, prominent: false });
+    } else if (mode === 'result') {
+      banner.set({
+        text: snap?.result?.lines.join('\n') ?? '',
+        progress: null,
+        success: false,
+        prominent: false,
+      });
+    } else {
+      banner.set({
+        text: snap?.cueText ?? '',
+        progress: formatCueProgress(snap?.step ?? 1, DRILL_LENGTH),
+        success: snap?.success === true,
+        prominent: true,
+      });
+    }
   }
 
   function publishGhost(): void {
@@ -157,6 +166,7 @@ export function createExercisePanel(
     drill = null;
     speech.cancel();
     onGhost(null);
+    banner.set(null);
     panel.hidden = true;
     onClose();
   }
