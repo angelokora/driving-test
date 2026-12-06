@@ -1,12 +1,12 @@
 import { DEFAULTS } from '../config/defaults';
 import { headingError, obbContained, obbIntersects, type Obb } from '../sim/obb';
-import { TRACK, type ParkingMark, type Pose, type Track } from '../sim/track';
+import { TRACK, type BayId, type Pose, type Track } from '../sim/track';
 import { bodyPoint } from '../sim/vehicle';
 import type { Exercise, ExerciseResult } from './exercise';
 
 export const PARKING_ANGLE_RADIANS = (5 * Math.PI) / 180;
 export const PARKING_STOP_SPEED = 0.05;
-const SPOT_WIDTH = 2.5;
+const SPOT_WIDTH = 2.2;
 const CURB_CLEARANCE = 0.4;
 const CURB_HALF_WIDTH = 0.15;
 
@@ -28,16 +28,25 @@ export function vehicleBox(pose: Pose, length = DEFAULTS.vehicle.length, width =
   };
 }
 
-/** Place d'environ 7 m entre les deux voitures garées, trottoir à droite. */
-export function parkingCourse(track: Track = TRACK): ParkingCourse {
-  const origin = track.segments[0]?.start ?? track.start;
-  const mark = track.parking;
-  const parked = [mark.rearAlong, mark.frontAlong].map((along) => vehicleBox(shift(origin, along, mark.lateral)));
+/** Place choisie dans la rue de créneau. `normale` par défaut. */
+export function parkingCourse(track: Track = TRACK, bayId: BayId = 'normale'): ParkingCourse {
+  const bay = track.bays.find((item) => item.id === bayId) ?? track.bays[1];
+  if (!bay) throw new Error('place de créneau introuvable');
+  const parked = track.parked
+    .filter((car) => Math.hypot(car.x - bay.pose.x, car.z - bay.pose.z) < 20)
+    .map((car) => vehicleBox(car));
+  const spot: Obb = {
+    x: bay.pose.x,
+    z: bay.pose.z,
+    heading: bay.pose.heading,
+    halfLength: bay.length / 2,
+    halfWidth: SPOT_WIDTH / 2,
+  };
   return {
-    start: shift(origin, startAlong(mark), 0),
-    spot: spotBox(origin, mark),
+    start: shift(bay.pose, bay.length / 2 + DEFAULTS.vehicle.length / 2 + 3, -4.1),
+    spot,
     parked,
-    curb: curbBox(origin, mark),
+    curb: curbBeside(bay.pose, bay.length),
   };
 }
 
@@ -136,8 +145,8 @@ export interface ParallelParking extends Exercise {
   consumePlace(): boolean;
 }
 
-export function createParallelParking(): ParallelParking {
-  const course = parkingCourse();
+export function createParallelParking(bay: BayId = 'normale'): ParallelParking {
+  const course = parkingCourse(TRACK, bay);
   let phase: ParkingSnapshot['phase'] = 'intro';
   let run = createParkingState();
   let pendingPlace = false;
@@ -197,29 +206,13 @@ function shift(origin: Pose, along: number, lateral: number): Pose {
   };
 }
 
-function spotBox(origin: Pose, mark: ParkingMark): Obb {
-  const wheelbase = DEFAULTS.vehicle.wheelbase;
-  const length = DEFAULTS.vehicle.length;
-  const rearFront = mark.rearAlong + wheelbase / 2 + length / 2;
-  const center = shift(origin, rearFront + mark.gap / 2, mark.lateral);
-  return { x: center.x, z: center.z, heading: center.heading, halfLength: mark.gap / 2, halfWidth: SPOT_WIDTH / 2 };
-}
-
-function startAlong(mark: ParkingMark): number {
-  const wheelbase = DEFAULTS.vehicle.wheelbase;
-  const length = DEFAULTS.vehicle.length;
-  return mark.frontAlong + wheelbase / 2 + length / 2 + 3;
-}
-
-function curbBox(origin: Pose, mark: ParkingMark): Obb {
-  const lateral = mark.lateral + SPOT_WIDTH / 2 + CURB_CLEARANCE + CURB_HALF_WIDTH;
-  const center = shift(origin, (mark.rearAlong + mark.frontAlong) / 2, lateral);
-  const span = mark.frontAlong - mark.rearAlong + DEFAULTS.vehicle.length;
+function curbBeside(pose: Pose, length: number): Obb {
+  const center = shift(pose, 0, SPOT_WIDTH / 2 + CURB_CLEARANCE + CURB_HALF_WIDTH);
   return {
     x: center.x,
     z: center.z,
-    heading: origin.heading,
-    halfLength: span / 2,
+    heading: pose.heading,
+    halfLength: length / 2 + 1,
     halfWidth: CURB_HALF_WIDTH,
   };
 }

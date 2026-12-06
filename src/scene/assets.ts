@@ -11,6 +11,8 @@ export const TARGET_WHEEL_RADIUS = 0.33;
 export const PARKED_MEASURES: Record<string, ModelMeasures> = {
   suv: { frontZ: 0.76, rearZ: -0.56, bodyWidth: 1.5, bodyLength: 2.55, bodyHeight: 1.1, wheelRadius: 0.3 },
   van: { frontZ: 0.76, rearZ: -0.76, bodyWidth: 1.5, bodyLength: 2.75, bodyHeight: 1.2, wheelRadius: 0.3 },
+  taxi: { frontZ: 0.76, rearZ: -0.76, bodyWidth: 1.5, bodyLength: 2.7, bodyHeight: 1.1, wheelRadius: 0.3 },
+  hatchback: { frontZ: 0.81, rearZ: -0.81, bodyWidth: 1.5, bodyLength: 2.8, bodyHeight: 1.05, wheelRadius: 0.3 },
 };
 
 export interface TrackTextureSet {
@@ -76,11 +78,13 @@ function fitOf(measures: ModelMeasures): CarFit {
 
 export async function loadDrivingAssets(maxAnisotropy: number): Promise<DrivingAssets> {
   const anisotropy = Math.max(maxAnisotropy, 1);
-  const [sedan, suv, van, asphaltColor, asphaltNormal, asphaltRough, grassColor, grassNormal, grassRough] =
+  const [sedan, suv, van, taxi, hatchback, asphaltColor, asphaltNormal, asphaltRough, grassColor, grassNormal, grassRough] =
     await Promise.all([
       loadModel(`${ROOT}/models/car-kit/sedan.glb`),
       loadModel(`${ROOT}/models/car-kit/suv.glb`),
       loadModel(`${ROOT}/models/car-kit/van.glb`),
+      loadModel(`${ROOT}/models/car-kit/taxi.glb`),
+      loadModel(`${ROOT}/models/car-kit/hatchback-sports.glb`),
       loadTexture(`${ROOT}/textures/asphalt/asphalt031_Color.jpg`, THREE.SRGBColorSpace, 1, 1, anisotropy),
       loadTexture(`${ROOT}/textures/asphalt/asphalt031_NormalGL.jpg`, THREE.NoColorSpace, 1, 1, anisotropy),
       loadTexture(`${ROOT}/textures/asphalt/asphalt031_Roughness.jpg`, THREE.NoColorSpace, 1, 1, anisotropy),
@@ -94,6 +98,8 @@ export async function loadDrivingAssets(maxAnisotropy: number): Promise<DrivingA
     parked: [
       { name: 'suv', model: suv, fit: fitOf(PARKED_MEASURES.suv!) },
       { name: 'van', model: van, fit: fitOf(PARKED_MEASURES.van!) },
+      { name: 'taxi', model: taxi, fit: fitOf(PARKED_MEASURES.taxi!) },
+      { name: 'hatchback-sports', model: hatchback, fit: fitOf(PARKED_MEASURES.hatchback!) },
     ],
     textures: {
       asphalt: { map: asphaltColor, normalMap: asphaltNormal, roughnessMap: asphaltRough },
