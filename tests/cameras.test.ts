@@ -2,11 +2,18 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { createChaseState, chaseDesired, placeChase } from '../src/cameras/chaseCamera';
 import {
+  COCKPIT_DASH_TOP,
+  COCKPIT_EYE_FORWARD,
   COCKPIT_EYE_HEIGHT,
+  COCKPIT_FOV,
+  COCKPIT_LOOK_DOWN,
+  COCKPIT_WHEEL_AHEAD,
+  COCKPIT_WHEEL_DROP,
   COCKPIT_WHEEL_HEIGHT,
   COCKPIT_WHEEL_RADIUS,
   cockpitWheelDistance,
   placeCockpit,
+  wheelRimTop,
 } from '../src/cameras/cockpitCamera';
 import { clampTopHeight, placeTop } from '../src/cameras/topCamera';
 import { createCameraManager } from '../src/cameras/cameraManager';
@@ -77,12 +84,25 @@ describe('vues', () => {
     placeCockpit(camera, vehicle);
     expect(camera.position.x).toBeGreaterThan(vehicle.x);
     expect(camera.position.y).toBeCloseTo(COCKPIT_EYE_HEIGHT);
+    expect(camera.fov).toBe(COCKPIT_FOV);
+    const direction = new THREE.Vector3();
+    camera.getWorldDirection(direction);
+    expect(Math.atan2(-direction.y, Math.hypot(direction.x, direction.z))).toBeCloseTo(COCKPIT_LOOK_DOWN, 2);
     expect(vehicle).toEqual(pose(0));
   });
 
-  it('le volant d’habitacle fait 38 cm et se trouve à 55 cm sous les yeux', () => {
+  it('le volant d’habitacle fait 38 cm, 65 cm devant les yeux et 38 cm plus bas', () => {
     expect(COCKPIT_WHEEL_RADIUS * 2).toBeCloseTo(0.38);
-    expect(cockpitWheelDistance()).toBeCloseTo(0.556, 2);
-    expect(COCKPIT_WHEEL_HEIGHT).toBeLessThan(COCKPIT_EYE_HEIGHT);
+    expect(cockpitWheelDistance()).toBeCloseTo(Math.hypot(COCKPIT_WHEEL_AHEAD, COCKPIT_WHEEL_DROP), 2);
+    expect(COCKPIT_WHEEL_AHEAD).toBeCloseTo(0.65);
+    expect(COCKPIT_WHEEL_DROP).toBeCloseTo(0.38);
+    expect(COCKPIT_EYE_HEIGHT - COCKPIT_WHEEL_HEIGHT).toBeCloseTo(COCKPIT_WHEEL_DROP);
+  });
+
+  it('garde le haut de la jante sous les yeux et la planche sous la jante', () => {
+    const rimTop = wheelRimTop();
+    expect(COCKPIT_EYE_FORWARD).toBeCloseTo(1.2);
+    expect(rimTop).toBeLessThan(COCKPIT_EYE_HEIGHT);
+    expect(COCKPIT_DASH_TOP).toBeLessThan(rimTop);
   });
 });

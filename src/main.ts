@@ -314,6 +314,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     activeView = settings.display.view;
     cameras.update(vehicle, frameDt, settings.display.view, settings.display.topViewOrientation);
     setTopWheelCue(player, cameras.view === 'top' && settings.display.highlightFrontWheels);
+    player.cockpit?.update(Math.abs(vehicle.speed), cameras.view === 'cockpit');
     renderer.render(scene, camera);
   });
 }

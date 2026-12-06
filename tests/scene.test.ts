@@ -66,6 +66,15 @@ describe('scène', () => {
     expect(car.frontLeft.position.z).toBeGreaterThan(1);
   });
 
+  it('masque l’habitacle hors de la vue habitacle', () => {
+    const car = createCar(createCarGeometries(), createCarMaterials());
+    expect(car.cockpit?.object.visible).toBe(false);
+    car.cockpit?.update(30 / 3.6, true);
+    expect(car.cockpit?.object.visible).toBe(true);
+    car.cockpit?.update(0, false);
+    expect(car.cockpit?.object.visible).toBe(false);
+  });
+
   it('place un repère accent à midi sur le volant', () => {
     const geometries = createCarGeometries();
     const car = createCar(geometries, createCarMaterials());
