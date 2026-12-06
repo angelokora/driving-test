@@ -61,7 +61,7 @@ Le signe moins garantit que « roues à droite + marche avant » fait tourner la
 | Grandeur | Défaut |
 |---|---|
 | Empattement `wheelbase` | 2,5 m |
-| Longueur / largeur de caisse | 4,0 m / 1,75 m |
+| Longueur / largeur de caisse | 4,8 m / 1,75 m (longueur imposée par le modèle 3D, voir section 4) |
 | Vitesse max avant | 30 km/h (réglable 10 à 50) |
 | Vitesse max arrière | 10 km/h |
 | Accélération (↑ maintenue) | 2 m/s² |
@@ -96,7 +96,11 @@ Marche arrière : à l'arrêt complet, si ↓ est maintenue plus de 300 ms, la v
 
 ## 4. Rendu 3D (`src/scene/`, `src/cameras/`)
 
-- Voiture low-poly construite avec des primitives : caisse, vitres, **quatre roues séparées**. Les roues avant pivotent selon `roadWheelAngle`, toutes les roues tournent selon la distance parcourue.
+- Voiture : modèle `sedan.glb` du Car Kit de Kenney (CC0, dans `public/assets/models/car-kit/`), qui a **quatre roues séparées** (`wheel-front-left`, etc.). La caisse est mise à l'échelle pour que ses roues tombent exactement sur l'empattement de la simulation (2,5 m) et sur la largeur de 1,75 m ; les roues gardent des proportions rondes (rayon d'environ 0,33 m). Les roues avant pivotent selon `roadWheelAngle`, toutes les roues tournent selon la distance parcourue.
+- Habitacle : le modèle n'a pas d'intérieur. Le tableau de bord et le volant 3D restent construits avec des primitives et placés dans la caisse.
+- Voitures garées et décor : autres modèles du Car Kit (`suv`, `van`, `taxi`, `hatchback-sports`).
+- Sol : textures CC0 d'ambientCG dans `public/assets/textures/` (asphalte `Asphalt031`, herbe `Grass004`), répétées en tuiles ; les lignes de marquage restent dessinées par le code par-dessus.
+- Crédits des assets : `public/assets/CREDITS.md`.
 - Volant 3D dans l'habitacle, qui tourne exactement de `wheelTurns × 360°`.
 - Une lumière directionnelle et une lumière ambiante. Ombres activables dans les réglages (désactivées par défaut sur mobile).
 - `renderer.setPixelRatio(Math.min(devicePixelRatio, 2))`.
@@ -179,7 +183,7 @@ Un menu « Exercices » propose : conduite libre (par défaut), consignes du mon
 
 ### 6.3 Créneau
 
-- Place matérialisée entre deux voitures garées. La voiture démarre en parallèle, devant la place.
+- Place matérialisée entre deux voitures garées, longue d'environ 7 m (1,4 fois la longueur de la voiture). La voiture démarre en parallèle, devant la place.
 - Réussite : voiture entièrement dans la place, écart d'angle de moins de 5°, aucun contact.
 - Collisions : test de boîtes orientées (OBB) avec les voitures garées et le trottoir.
 - Résultat : nombre de manœuvres, nombre total de tours de volant effectués.
