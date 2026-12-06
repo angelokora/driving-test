@@ -28,6 +28,8 @@
   max-width: 46vw;
   max-height: 46vw;
   pointer-events: auto;
+  touch-action: none;
+  cursor: grab;
   transform-origin: 50% 50%;
 }
 
