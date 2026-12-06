@@ -1,6 +1,6 @@
 import './exercise.css';
 
-export type ExerciseChoice = 'free' | 'instructor' | 'straight';
+export type ExerciseChoice = 'free' | 'instructor' | 'straight' | 'parking';
 
 export interface ExerciseMenu {
   setActive(choice: ExerciseChoice): void;
@@ -11,6 +11,7 @@ const CHOICES: { id: ExerciseChoice; label: string }[] = [
   { id: 'free', label: 'Conduite libre' },
   { id: 'instructor', label: 'Consignes du moniteur' },
   { id: 'straight', label: 'Trouver le vrai tout droit' },
+  { id: 'parking', label: 'Créneau' },
 ];
 
 export function createExerciseMenu(parent: HTMLElement, onSelect: (choice: ExerciseChoice) => void): ExerciseMenu {

@@ -7,11 +7,13 @@ import { attachKeyboard } from './input/keyboard';
 import { attachPointerSteering } from './input/pointerSteering';
 import { loadDrivingAssets } from './scene/assets';
 import { assembleModelCar, createCar, createCarGeometries, createCarMaterials, updateCar, WHEEL_LATERAL } from './scene/car';
+import { createParkingGuide } from './scene/parkingGuide';
 import { createTireTracks } from './scene/tireTracks';
 import { createTrackObject, type RoadTextures } from './scene/trackMesh';
 import { createTrajectory } from './scene/trajectory';
 import { createWorld, type World } from './scene/world';
 import { createFindStraight, longStraight, straightSpeedMps, STRAIGHT_SPEED_KMH } from './exercises/findStraight';
+import { createParallelParking } from './exercises/parallelParking';
 import { createInstructorDrill } from './exercises/instructorDrill';
 import { createLoop, stepLoop } from './sim/loop';
 import { applySteeringIntent, setWheelTurns, stepAutoCenter, type SteeringState } from './sim/steering';
@@ -19,6 +21,7 @@ import { TRACK, isOnTrack } from './sim/track';
 import { bodyPoint, resetVehicle, stepVehicle, type VehicleState } from './sim/vehicle';
 import { createExerciseMenu, type ExerciseMenu } from './ui/exerciseMenu';
 import { createFindStraightPanel } from './ui/findStraightPanel';
+import { createParallelParkingPanel } from './ui/parallelParkingPanel';
 import { browserSpeech, createExercisePanel } from './ui/exercisePanel';
 import { createHelpOverlay } from './ui/helpOverlay';
 import { createInstructionBanner } from './ui/instructionBanner';
@@ -68,7 +71,8 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
   loading.remove();
   const trajectory = createTrajectory();
   const tracks = createTireTracks();
-  scene.add(createTrackObject(TRACK, textures), tracks.object, trajectory.object, player.root, ...parked);
+  const parkingGuide = createParkingGuide();
+  scene.add(createTrackObject(TRACK, textures), tracks.object, trajectory.object, parkingGuide.object, player.root, ...parked);
 
   const settingsStore = createSettingsStore(browserStorage());
   if (!storedShadowsChoice() && window.matchMedia('(max-width: 699px)').matches) {
@@ -116,21 +120,45 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     exerciseBias = null;
     exerciseMenu.setActive('free');
   });
+  const restoreFromParking = (phase: 'intro' | 'play' | 'result') => {
+    if (phase === 'intro') return;
+    vehicle = spawn();
+    travel = 0;
+  };
+  const parkingPanel = createParallelParkingPanel(dock.element, instruction, (phase) => {
+    restoreFromParking(phase);
+    exerciseMenu.setActive('free');
+  });
+  const leaveParking = () => {
+    const phase = parkingPanel.exercise()?.snapshot().phase ?? 'intro';
+    parkingPanel.dismiss();
+    restoreFromParking(phase);
+  };
   exerciseMenu = createExerciseMenu(dock.addGroup('Exercice'), (choice) => {
     if (choice === 'free') {
       exercisePanel.dismiss();
       exerciseBias = null;
       straightPanel.dismiss();
+      leaveParking();
       return;
     }
     if (choice === 'instructor') {
       exerciseBias = null;
       straightPanel.dismiss();
+      leaveParking();
       exercisePanel.open(createInstructorDrill());
       return;
     }
+    if (choice === 'straight') {
+      exercisePanel.dismiss();
+      leaveParking();
+      straightPanel.open(createFindStraight());
+      return;
+    }
     exercisePanel.dismiss();
-    straightPanel.open(createFindStraight());
+    exerciseBias = null;
+    straightPanel.dismiss();
+    parkingPanel.open(createParallelParking());
   });
   createHelpOverlay(document.body, browserStorage());
   createSettingsPanel(settingsStore, {
@@ -169,6 +197,16 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
     if (exerciseBias !== null) steeringParams.biasTurns = exerciseBias;
     const straight = straightPanel.exercise();
     const cruising = straight?.isCruising() === true;
+    const parking = parkingPanel.exercise();
+    const parkingPhase = parking?.snapshot().phase;
+    const parkingOn = parkingPhase === 'play';
+    const parkingHold = parkingPhase === 'result';
+    if (parkingOn && parking?.consumePlace()) {
+      const start = parking.course().start;
+      vehicle = { ...resetVehicle(start), speed: 0, gear: 'forward' };
+      steering = setWheelTurns(0, steeringParams);
+      if (settings.display.view !== 'top') settingsStore.update({ display: { view: 'top' } });
+    }
     if (cruising && straight) {
       exerciseBias = straight.biasTurns();
       if (straight.consumeReset()) placeOnStraight(true);
@@ -191,16 +229,19 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
         paused: settings.simulation.paused,
       },
       (dt) => {
-        if (!cruising && !keyboard.isSteerHeld() && !pointer.isDragging()) {
+        const blocked = parkingOn && parking?.isBlocked() === true;
+        const frozen = blocked || parkingHold;
+        if (!cruising && !frozen && !keyboard.isSteerHeld() && !pointer.isDragging()) {
           steering = stepAutoCenter(steering, dt, steeringParams);
         }
         const vehicleSettings = toVehicleSettings(settings);
         if (cruising) vehicleSettings.maxForwardKmh = STRAIGHT_SPEED_KMH;
+        if (frozen) vehicle = { ...vehicle, speed: 0 };
         vehicle = stepVehicle(
           vehicle,
           {
-            throttle: cruising || input.throttle || pedals.throttle,
-            brake: cruising ? false : input.brake || pedals.brake,
+            throttle: frozen ? false : cruising || input.throttle || pedals.throttle,
+            brake: frozen || cruising ? false : input.brake || pedals.brake,
             roadWheelAngle: steering.roadWheelAngle,
           },
           dt,
@@ -222,12 +263,25 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
           });
           if (straight.consumeReset()) placeOnStraight(false);
         }
+        if (parkingOn && parking) {
+          parking.update(dt, {
+            wheelTurns: steering.wheelTurns,
+            maxTurns: steeringParams.maxTurns,
+            x: vehicle.x,
+            z: vehicle.z,
+            heading: vehicle.heading,
+            speed: vehicle.speed,
+          });
+          if (parking.isBlocked()) vehicle = { ...vehicle, speed: 0 };
+        }
         travel += vehicle.speed * dt;
       },
     );
 
     updateCar(player, vehicle, steering.wheelTurns, steering.roadWheelAngle, travel);
-    trajectory.update(vehicle, steering.roadWheelAngle, settings.display.showTrajectory);
+    const showGuide = parkingPanel.showGuide();
+    parkingGuide.update(showGuide && parking ? parking.course().spot : null);
+    trajectory.update(vehicle, steering.roadWheelAngle, settings.display.showTrajectory || showGuide);
     tracks.update(vehicle, travel, settings.display.showTireTracks);
     const highlight = settings.display.view === 'top' && settings.display.highlightFrontWheels;
     for (const ring of player.frontHighlights) ring.visible = highlight;
@@ -255,6 +309,7 @@ async function startDriving(app: HTMLElement, world: World): Promise<void> {
       maxTurns: steeringParams.maxTurns,
     });
     straightPanel.sync();
+    parkingPanel.sync();
 
     menu.setActive(settings.display.view);
     if (settings.display.view === 'chase' && activeView !== 'chase') cameras.resetChase();
