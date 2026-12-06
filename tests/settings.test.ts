@@ -105,12 +105,18 @@ describe('réglages', () => {
     expect(reloaded.display.showBias).toBe(true);
     expect(reloaded.display.view).toBe('chase');
     expect(reloaded.display.highlightFrontWheels).toBe(true);
+    expect(reloaded.display.rearMirror).toBe(false);
 
     settings.update({ display: { view: 'cockpit', topViewOrientation: 'north', highlightFrontWheels: false } });
     const views = loadSettings(store);
     expect(views.display.view).toBe('cockpit');
     expect(views.display.topViewOrientation).toBe('north');
     expect(views.display.highlightFrontWheels).toBe(false);
+    expect(mergeSettings({}).display.rearMirror).toBe(false);
+    expect(mergeSettings({ display: { rearMirror: true } }).display.rearMirror).toBe(true);
+    settings.update({ display: { rearMirror: true } });
+    expect(loadSettings(store).display.rearMirror).toBe(true);
+    expect(mergeSettings({ display: { rearMirror: 'oui' } }).display.rearMirror).toBe(false);
     expect(mergeSettings({ display: { view: 'ailleurs', topViewOrientation: 'sud' } }).display.view).toBe('chase');
     expect(mergeSettings({ display: { view: 'ailleurs', topViewOrientation: 'sud' } }).display.topViewOrientation).toBe('car');
   });

@@ -33,6 +33,7 @@ export const DEFAULTS = {
     showTrajectory: true,
     showTireTracks: true,
     highlightFrontWheels: true,
+    rearMirror: false,
     showBias: false,
     shadows: true,
   },

@@ -3,6 +3,9 @@ import './helpOverlay.css';
 
 export const HELP_DISMISSED_KEY = 'driving-test.help-dismissed';
 
+export const HELP_TEXT =
+  '← → tournent le volant, ↑ avance, ↓ freine puis recule, C remet droit, V change de vue, M affiche le rétroviseur.';
+
 export function helpIsDismissed(stored: string | null): boolean {
   return stored === '1';
 }
@@ -28,8 +31,7 @@ export function createHelpOverlay(parent: HTMLElement, storage: KeyValueStore): 
   title.textContent = 'Comment jouer';
   const text = document.createElement('p');
   text.className = 'help-overlay__text';
-  text.textContent =
-    '← → tournent le volant, ↑ avance, ↓ freine puis recule, C remet droit, V change de vue.';
+  text.textContent = HELP_TEXT;
   const close = document.createElement('button');
   close.type = 'button';
   close.className = 'help-overlay__close';
