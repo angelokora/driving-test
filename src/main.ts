@@ -11,6 +11,7 @@ import {
   type SteeringState,
 } from './sim/steering';
 import { createVehicleState, resetVehicle, stepVehicle, type VehicleSettings, type VehicleState } from './sim/vehicle';
+import { createSteeringHud } from './ui/steeringHud';
 
 // Boîte rouge provisoire : elle suit l'état du véhicule en attendant le modèle du ticket #7.
 
@@ -78,6 +79,7 @@ let vehicle: VehicleState = createVehicleState();
 let loop = createLoop();
 let paused = false;
 const keyboard = attachKeyboard(window, () => DEFAULTS.steering.repeatMs);
+const hud = createSteeringHud(document.body);
 
 let last = performance.now();
 renderer.setAnimationLoop((time) => {
@@ -108,5 +110,13 @@ renderer.setAnimationLoop((time) => {
 
   placeholderCar.position.set(vehicle.x, 0.6, vehicle.z);
   placeholderCar.rotation.y = vehicle.heading;
+  hud.update({
+    wheelTurns: steering.wheelTurns,
+    roadWheelAngle: steering.roadWheelAngle,
+    atLimit: steering.atLimit,
+    biasTurns: 0,
+    showBias: false,
+    exerciseHidesBias: false,
+  });
   renderer.render(scene, camera);
 });
