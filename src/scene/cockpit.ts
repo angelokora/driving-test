@@ -1,10 +1,16 @@
 import * as THREE from 'three';
 import {
+  COCKPIT_DASH_DEPTH,
+  COCKPIT_DASH_THICKNESS,
   COCKPIT_EYE_LATERAL,
+  COCKPIT_PILLAR_RAKE,
+  COCKPIT_PILLAR_THICKNESS,
+  COCKPIT_ROOF_THICKNESS,
   COCKPIT_WHEEL_FORWARD,
   COCKPIT_WHEEL_HEIGHT,
   COCKPIT_WHEEL_RADIUS,
   COCKPIT_WHEEL_TILT,
+  cockpitShell,
 } from '../cameras/cockpitCamera';
 import { DEFAULTS } from '../config/defaults';
 import { speedometerAngle } from './speedometer';
@@ -28,29 +34,42 @@ export function createCockpit(markerGeometry?: THREE.BufferGeometry): Cockpit {
   const hoodMaterial = new THREE.MeshStandardMaterial({ color: BODY, roughness: 0.65 });
 
   const width = DEFAULTS.vehicle.width;
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(width, 0.22, 0.42), dark);
-  dash.position.set(0, 0.84, COCKPIT_WHEEL_FORWARD + 0.22);
-  const pad = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.06, 0.36), dark);
-  pad.position.set(COCKPIT_EYE_LATERAL, 0.97, COCKPIT_WHEEL_FORWARD + 0.16);
-  object.add(dash, pad);
+  const shell = cockpitShell();
+  const dash = new THREE.Mesh(
+    new THREE.BoxGeometry(width, COCKPIT_DASH_THICKNESS, COCKPIT_DASH_DEPTH),
+    dark,
+  );
+  dash.position.set(0, shell.dashCenterY, shell.dashCenterZ);
+  object.add(dash);
 
-  const pillarGeometry = new THREE.BoxGeometry(0.06, 0.55, 0.06);
+  const pillarGeometry = new THREE.BoxGeometry(
+    COCKPIT_PILLAR_THICKNESS,
+    shell.pillarLength,
+    COCKPIT_PILLAR_THICKNESS,
+  );
+  const pillarX = width / 2 - COCKPIT_PILLAR_THICKNESS / 2;
   const leftPillar = new THREE.Mesh(pillarGeometry, dark);
   const rightPillar = new THREE.Mesh(pillarGeometry, dark);
-  leftPillar.position.set(width * 0.42, 1.15, COCKPIT_WHEEL_FORWARD + 0.55);
-  rightPillar.position.set(-width * 0.42, 1.15, COCKPIT_WHEEL_FORWARD + 0.55);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(width * 0.9, 0.05, 0.12), dark);
-  roof.position.set(0, 1.4, COCKPIT_WHEEL_FORWARD + 0.5);
-  const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.06, 0.04), dark);
-  mirror.position.set(0, 1.32, COCKPIT_WHEEL_FORWARD + 0.22);
+  leftPillar.position.set(pillarX, shell.pillarCenterY, shell.pillarCenterZ);
+  rightPillar.position.set(-pillarX, shell.pillarCenterY, shell.pillarCenterZ);
+  leftPillar.rotation.x = -COCKPIT_PILLAR_RAKE;
+  rightPillar.rotation.x = -COCKPIT_PILLAR_RAKE;
+  const roof = new THREE.Mesh(
+    new THREE.BoxGeometry(width, COCKPIT_ROOF_THICKNESS, COCKPIT_PILLAR_THICKNESS),
+    dark,
+  );
+  roof.position.set(0, shell.roofHeight, shell.roofForward);
+  const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.03), dark);
+  mirror.position.set(0, shell.roofHeight - 0.08, shell.roofForward);
   object.add(leftPillar, rightPillar, roof, mirror);
 
-  const hood = new THREE.Mesh(new THREE.BoxGeometry(width * 0.92, 0.04, 1.15), hoodMaterial);
-  hood.position.set(0, 0.78, COCKPIT_WHEEL_FORWARD + 1.15);
+  const hoodLength = 0.7;
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(width * 0.92, 0.03, hoodLength), hoodMaterial);
+  hood.position.set(0, shell.dashTop - 0.16, shell.dashFront + hoodLength / 2);
   object.add(hood);
 
-  const gauge = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.16), gaugeMaterial());
-  gauge.position.set(COCKPIT_EYE_LATERAL, 0.96, COCKPIT_WHEEL_FORWARD + 0.16);
+  const gauge = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.12), gaugeMaterial());
+  gauge.position.set(COCKPIT_EYE_LATERAL, shell.dashTop - 0.07, shell.dashCenterZ - COCKPIT_DASH_DEPTH / 2);
   const needle = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.055, 0.004), accent);
   needle.position.set(0, 0.02, 0.01);
   needle.geometry.translate(0, 0.02, 0);
